@@ -1,19 +1,25 @@
 #ifndef NODE_H
 #define NODE_H
 
-// intrusive doubly linked list nodes
-/* 
+/*
+intrusive doubly linked list nodes
 1. A detached node always points to itself
 2. A node cannot belong to more than one list simultaneously
 3. Sentinel nodes cannot be removed
-4. Intrusive nodes cannot be copied or moved
+4. Intrusive nodes cannot be copied or moved (that would change their memory address but the neighbouring nodes don't see that change)
 */
-template<typename OwnerT>
+template<typename OwnerT>   
 class node_t {
 private:
     node_t* next = nullptr;
     node_t* prev = nullptr;
     OwnerT* owner = nullptr;
+
+    // no copying or moving
+    node_t(const node_t& other) = delete;
+    node_t(node_t&& other) = delete;
+    node_t& operator=(const node_t& other) = delete;
+    node_t& operator=(node_t&& other) = delete;
 
 public:
     // no args constructor for sentinel node creation
@@ -26,23 +32,27 @@ public:
         this->prev = this;
     }
 
-    bool is_sentinel() {
-        return this->owner == nullptr;
+    bool is_sentinel() const noexcept {
+        return this->next == this->prev && this->owner == nullptr;
     }
 
-    bool is_empty() {
+    bool is_detached() const noexcept {
+        return this->next == this->prev && this->owner != nullptr;
+    }
+
+    bool is_empty() const noexcept {
         return (next == this) && (prev == this);
     }
 
-    node_t* get_next() const {
+    node_t* get_next() const noexcept {
         return next;
     }
 
-    node_t* get_prev() const {
+    node_t* get_prev() const noexcept {
         return prev;
     }
 
-    OwnerT* get_owner() const {
+    OwnerT* get_owner() const noexcept {
         return owner;
     }
 
@@ -50,8 +60,8 @@ public:
         this->prev->next = this->next;
         this->next->prev = this->prev;
         // explicitly pointing next/prev to itself to avoid setting them to nullptr
-        this->next = this->next;
-        this->prev = this->prev;
+        this->next = this;
+        this->prev = this;
         return this;
     }
 

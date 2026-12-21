@@ -23,7 +23,7 @@ alignas(8) uint8_t arena_pool_t::arena_pool[sizeof(tcb_t) * MAX_TASKS] = {};
 uint32_t arena_pool_t::arena_offset = 0;
 
 tcb_t::tcb_t(task_t _task, void* _params, uint8_t _priority, const char* _task_name, uint32_t _size) :
-state_node{this}, task{_task}, params{_params}, priority{_priority}, task_name{_task_name}, stack{_size}
+state_node{this}, wait_node{this}, task{_task}, params{_params}, priority{_priority}, task_name{_task_name}, stack{_size}
 {
     if (stack.allocated_successfully()) {
         scheduler_t::ready_tasks_bitmap.set(priority);
