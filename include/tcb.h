@@ -143,15 +143,15 @@ public:
     uint64_t last_tick_scheduled = 0;
     uint32_t starvation_period = 0;
     // helper to remove tasks from lists like ready_tasks, blocking_tasks, and suspended_tasks
-    node_t<tcb_t>* unlink_state_node();
+    void unlink_state_node();
     // helper to remove tasks from mutex waiting lists
-    node_t<tcb_t>* unlink_wait_node();
+    void unlink_wait_node();
     // helpers to add tasks from lists like ready_tasks, blocking_tasks, and suspended_tasks
-    node_t<tcb_t>* link_state_node_before(node_t<tcb_t>* target);
-    node_t<tcb_t>* link_state_node_after(node_t<tcb_t>* target);
+    void link_state_node_before(node_t<tcb_t>* target);
+    void link_state_node_after(node_t<tcb_t>* target);
     // helpers to add tasks from mutex waiting lists
-    node_t<tcb_t>* link_wait_node_before(node_t<tcb_t>* target);
-    node_t<tcb_t>* link_wait_node_after(node_t<tcb_t>* target);
+    void link_wait_node_before(node_t<tcb_t>* target);
+    void link_wait_node_after(node_t<tcb_t>* target);
     // last updated right when the pendSV handler schedules the task
     uint32_t exec_ticks;
     uint32_t exec_time_last;

@@ -31,28 +31,28 @@ state_node{this}, wait_node{this}, task{_task}, params{_params}, priority{_prior
     }
 }
 
-node_t<tcb_t>* tcb_t::unlink_state_node() {
-    return state_node.unlink();
+void tcb_t::unlink_state_node() {
+    state_node.unlink();
 }
 
-node_t<tcb_t>* tcb_t::link_state_node_after(node_t<tcb_t>* target) {
-    return state_node.link(target);
+void tcb_t::link_state_node_after(node_t<tcb_t>* target) {
+    state_node.link(target);
 }
 
-node_t<tcb_t>* tcb_t::link_state_node_before(node_t<tcb_t>* target) {
-    return state_node.link(target->get_prev());
+void tcb_t::link_state_node_before(node_t<tcb_t>* target) {
+    state_node.link(target->get_prev());
 }
 
-node_t<tcb_t>* tcb_t::unlink_wait_node() {
-    return wait_node.unlink();
+void tcb_t::unlink_wait_node() {
+    wait_node.unlink();
 }
 
-node_t<tcb_t>* tcb_t::link_wait_node_after(node_t<tcb_t>* target) {
-    return wait_node.link(target);
+void tcb_t::link_wait_node_after(node_t<tcb_t>* target) {
+    wait_node.link(target);
 }
 
-node_t<tcb_t>* tcb_t::link_wait_node_before(node_t<tcb_t>* target) {
-    return wait_node.link(target->get_prev());
+void tcb_t::link_wait_node_before(node_t<tcb_t>* target) {
+    wait_node.link(target->get_prev());
 }
 
 // have the scheduler create the first dummy task to initialize the ready_tasks_start pointer
@@ -63,8 +63,8 @@ tcb_t* tcb_t::create_task(task_t _task, void* _params, uint8_t _priority, const 
     tcb_t* new_task = arena_pool_t::allocate(_task, _params, _priority, _task_name, _size);
     if (new_task == nullptr) return nullptr;
     task_count++;
-    node_t<tcb_t>* new_task_node = new_task->link_state_node_before(&(scheduler_t::ready_tasks[_priority]));
-    return new_task_node->get_owner();
+    new_task->link_state_node_before(&(scheduler_t::ready_tasks[_priority]));
+    return new_task->state_node.get_owner();
 }
 
 task_handle_t* tcb_t::rtos_task_create(task_t _task, void* _params, uint8_t _priority, const char* _task_name,  uint32_t _size) {

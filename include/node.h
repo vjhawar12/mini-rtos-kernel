@@ -33,7 +33,7 @@ public:
     }
 
     bool is_sentinel() const noexcept {
-        return this->next == this->prev && this->owner == nullptr;
+        return this->owner == nullptr;
     }
 
     bool is_detached() const noexcept {
@@ -56,31 +56,40 @@ public:
         return owner;
     }
 
-    node_t* unlink() {
-        this->prev->next = this->next;
-        this->next->prev = this->prev;
-        // explicitly pointing next/prev to itself to avoid setting them to nullptr
-        this->next = this;
-        this->prev = this;
-        return this;
+    bool unlink() {
+        if (!is_detached()) {
+            this->prev->next = this->next;
+            this->next->prev = this->prev;
+            // explicitly pointing next/prev to itself to avoid setting them to nullptr
+            this->next = this;
+            this->prev = this;
+            return true;
+        }
+        return false;
     }
 
-    node_t* link(node_t* insert_after) {
-        node_t* next = insert_after->next;
-        insert_after->next = this;
-        this->next = next;
-        this->prev = insert_after;
-        next->prev = this;
-        return this;
+    bool link(node_t* insert_after) {
+        if (is_detached() && insert_after->is_detached() && insert_after != this) {
+            node_t* next = insert_after->next;
+            insert_after->next = this;
+            this->next = next;
+            this->prev = insert_after;
+            next->prev = this;
+            return true;
+        }
+        return false;
     }
 
-    node_t* link_before(node_t* insert_before) {
-        node_t* prev = insert_before->prev;
-        insert_before->prev = this;
-        this->prev = prev;
-        this->next = insert_before;
-        prev->next = this;
-        return this;
+    bool link_before(node_t* insert_before) {
+        if (is_detached() && insert_before->is_detached() && insert_before != this) {
+            node_t* prev = insert_before->prev;
+            insert_before->prev = this;
+            this->prev = prev;
+            this->next = insert_before;
+            prev->next = this;   
+            return true;
+        }
+        return false;
     }
 
 };
