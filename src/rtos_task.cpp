@@ -2,7 +2,7 @@
 #include "scheduler.h"
 #include "tcb.h"
 
-void rtos_task_t::_block(node_t* blocking_tasks_head, exec_state_t state) {
+void rtos_task_t::_block(node_t<tcb_t>* blocking_tasks_head, exec_state_t state) {
     scheduler_t::running_task->state = state;
     scheduler_t::running_task->unlink_state_node();
     scheduler_t::running_task->link_state_node_before(blocking_tasks_head);
@@ -14,7 +14,7 @@ void rtos_task_t::_block(node_t* blocking_tasks_head, exec_state_t state) {
 
 void rtos_task_t::rtos_task_delay(uint32_t ticks) {
     uint64_t new_wake_up_tick = scheduler_t::get_current_tick() + ticks;
-    node_t* blocking_tasks_head = &scheduler_t::blocking_tasks;
+    node_t<tcb_t>* blocking_tasks_head = &scheduler_t::blocking_tasks;
     while (blocking_tasks_head != scheduler_t::blocking_tasks.get_prev()) {
         if (blocking_tasks_head->get_owner()->wake_up_tick >= new_wake_up_tick) {
             break;

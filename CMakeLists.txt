@@ -20,6 +20,7 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 # Create an executable target from the source file
 add_library(custom_rtos STATIC
 src/scheduler.cpp
+src/rtos_task.cpp
 src/tcb.cpp
 src/cpu_port.cpp
 src/hardware_policy.cpp

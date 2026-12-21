@@ -1,7 +1,13 @@
 #ifndef NODE_H
 #define NODE_H
 
-// intrusive doubly linked list nodes -- no nullptr nodes allowed!
+// intrusive doubly linked list nodes
+/* 
+1. A detached node always points to itself
+2. A node cannot belong to more than one list simultaneously
+3. Sentinel nodes cannot be removed
+4. Intrusive nodes cannot be copied or moved
+*/
 template<typename OwnerT>
 class node_t {
 private:
@@ -43,8 +49,9 @@ public:
     node_t* unlink() {
         this->prev->next = this->next;
         this->next->prev = this->prev;
-        this->next = nullptr;
-        this->prev = nullptr;
+        // explicitly pointing next/prev to itself to avoid setting them to nullptr
+        this->next = this->next;
+        this->prev = this->prev;
         return this;
     }
 

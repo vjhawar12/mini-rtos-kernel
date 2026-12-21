@@ -195,7 +195,8 @@ extern "C" uint32_t* pendsv_switch_context(uint32_t* psp) {
     scheduler_t::running_task->stack.set_sp(reinterpret_cast<uint8_t*>(psp));
     // snapshot the DWT free running timer right after the task gets swapped out and freeze exec_ticks
     uint32_t now = get_exec_timer_ticks();
-    scheduler_t::running_task->exec_ticks = now; 
+    // accumulating cycles consumed since the task was last scheduled
+    scheduler_t::running_task->exec_ticks = now - scheduler_t::running_task->exec_time_last; 
     scheduler_t::running_task = scheduler_t::next_task_to_run;
     // snapshot the DWT free running timer right when the task gets scheduled
     now = get_exec_timer_ticks();
