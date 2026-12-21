@@ -5,6 +5,7 @@
 #include "node.h"
 #include "scheduler.h"
 #include "tcb.h"
+#include "cpu_port.h"
 
 enum class timer_mode_t : bool {
     ONESHOT = 0,
@@ -79,6 +80,10 @@ public:
             start();
         }
     }
+
+    ~wall_timer_t() {
+        stop();
+    }
 };
 
 // tracks per-task time; useful for high performance timing applications
@@ -109,7 +114,18 @@ public:
             start();
         }
     }
+
+    uint32_t get_time() {
+        if (owner != scheduler_t::get_running_task()) {
+            return owner->exec_ticks;
+        } 
+        return scheduler_t::get_running_task()->exec_ticks + 
+        (get_exec_timer_ticks() - scheduler_t::get_running_task()->exec_time_last);
+    }
+
+    ~exec_timer_t() {
+        stop();
+    }
 };
 
 #endif
-

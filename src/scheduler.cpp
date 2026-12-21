@@ -139,6 +139,10 @@ uint64_t scheduler_t::get_current_tick() {
     return current_tick;
 }
 
+ const tcb_t* scheduler_t::get_running_task() {
+    return scheduler_t::running_task;
+ }
+
 void scheduler_t::rtos_task_yield() {
     // choose the next task
     scheduler_t::select_next_task();
@@ -189,8 +193,15 @@ void SysTick_Handler(void) {
 extern "C" uint32_t* pendsv_switch_context(uint32_t* psp) {
     // save the outgoing task's SP by setting current_task.stack.sp = psp
     scheduler_t::running_task->stack.set_sp(reinterpret_cast<uint8_t*>(psp));
+    // snapshot the DWT free running timer right after the task gets swapped out and freeze exec_ticks
+    uint32_t now = get_exec_timer_ticks();
+    scheduler_t::running_task->exec_ticks = now; 
     scheduler_t::running_task = scheduler_t::next_task_to_run;
+    // snapshot the DWT free running timer right when the task gets scheduled
+    now = get_exec_timer_ticks();
     scheduler_t::running_task->last_tick_scheduled = scheduler_t::get_current_tick();
+    scheduler_t::running_task->exec_time_last = now;
+    // update the exec timer value for the running task
     // return the incoming task's SP value so we can set PSP to it
     return reinterpret_cast<uint32_t*>(scheduler_t::running_task->stack.get_sp());
 }

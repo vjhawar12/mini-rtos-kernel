@@ -73,6 +73,7 @@ public:
     static bool scheduler_start();
     static uint64_t get_current_tick();
     static void rtos_task_yield();
+    static const tcb_t* get_running_task();
 };
 
 #endif

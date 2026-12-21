@@ -21,14 +21,14 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 add_library(custom_rtos STATIC
 src/scheduler.cpp
 src/tcb.cpp
+src/cpu_port.cpp
+src/hardware_policy.cpp
+src/rtos_mutex.cpp
 )
 
-target_include_directories(custom_rtos PRIVATE 
-include
-)
+target_include_directories(custom_rtos PUBLIC include)
 
-
-target_compile_definitions(custom_rtos PRIVATE
+target_compile_definitions(custom_rtos PUBLIC
     MAIN_CLOCK_FREQ=${MAIN_CLOCK_FREQ}
     STACK_POOL_SIZE=${STACK_POOL_SIZE}
 )
