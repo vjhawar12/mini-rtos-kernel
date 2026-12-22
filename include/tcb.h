@@ -66,6 +66,7 @@ private:
     uint32_t size = 0;
     uint8_t* sp = 0;
     bool allocation_successful = false;
+    constexpr static uint8_t ALIGNED = 8;
 public:
     task_stack_t(uint32_t requested_bytes) {
         if (requested_bytes >= MIN_TASK_SIZE && requested_bytes <= STACK_POOL_SIZE) {

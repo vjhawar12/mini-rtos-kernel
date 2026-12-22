@@ -19,10 +19,6 @@
 #error "STACK_POOL_SIZE must be 8-byte aligned!"
 #endif
 
-#ifndef ALIGNED
-#define ALIGNED 8U
-#endif
-
 #ifndef MIN_TASK_SIZE
 #define MIN_TASK_SIZE 256U
 #endif
