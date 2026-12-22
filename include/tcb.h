@@ -48,24 +48,38 @@ struct cpu_regs_t {
     uint32_t xpsr;
 };
 
+
+/* 
+Cortex-M Invariants:
+- Memory is organized from high addresses to low addresses
+- Stack Pointer decends 
+- The pool never allocates beyond its capacity.
+- Every allocated stack is 8-byte aligned.
+- Failed allocations do not modify total_bytes_used.
+- Allocations < MIN_TASK_SIZE are rejected.
+- Exact-fit allocations succeed.
+- Allocations cannot overlap.
+*/
 class task_stack_t : private stack_pool_t {
 private:
     uint8_t* top = 0;
     uint32_t size = 0;
     uint8_t* sp = 0;
     bool allocation_successful = false;
-    const int ALIGNED = 8U;
-
+    const size_t ALIGNED = 8U;
+    const size_t MIN_TASK_SIZE = 256U;
 public:
-    task_stack_t(uint32_t size) {
-        if (STACK_POOL_SIZE - ((total_bytes_used + size + ALIGNED - 1) & ~(ALIGNED - 1)) >= size) {
-            this->top = &stack_buffer[(total_bytes_used + size + ALIGNED - 1) & ~(ALIGNED - 1)];
-            this->size = size;
-            this->sp = top;
-            total_bytes_used = (total_bytes_used + size + ALIGNED - 1) & ~(ALIGNED - 1);
-            allocation_successful = true;
-        } else {
-            allocation_successful = false;
+    task_stack_t(uint32_t requested_bytes) {
+        if (requested_bytes >= MIN_TASK_SIZE) {
+            uint32_t requested_bytes_aligned = (requested_bytes + ALIGNED - 1) & ~(ALIGNED - 1);
+            uint32_t remaining_bytes = STACK_POOL_SIZE - total_bytes_used;
+            if (requested_bytes_aligned <= remaining_bytes) {
+                this->top = &stack_buffer[remaining_bytes];
+                this->size = requested_bytes_aligned;
+                this->sp = top;
+                total_bytes_used += requested_bytes_aligned;
+                allocation_successful = true;
+            }
         }
     }
 

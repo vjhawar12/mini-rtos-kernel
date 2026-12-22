@@ -13,6 +13,11 @@
 
 #ifndef STACK_POOL_SIZE
 #define STACK_POOL_SIZE 40000
+
+#if (STACK_POOL_SIZE % 8) != 0
+#error "STACK_POOL_SIZE must be 8-byte aligned!"
+#endif
+
 #endif
 
 #endif
