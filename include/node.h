@@ -58,7 +58,7 @@ public:
         return owner;
     }
 
-    [[nodiscard]] kernel_fault_t unlink() {
+    [[nodiscard]] kernel_fault_t unlink() noexcept {
         if (!this->is_sentinel() && !this->is_detached()) {
             this->prev->next = this->next;
             this->next->prev = this->prev;
@@ -70,7 +70,7 @@ public:
         return kernel_fault_t::INVALID_NODE_UNLINK;
     }
 
-    [[nodiscard]] kernel_fault_t link(node_t* insert_after) {
+    [[nodiscard]] kernel_fault_t link(node_t* insert_after) noexcept {
         if (
             insert_after != nullptr && this->is_detached()
             && !insert_after->is_detached() && insert_after != this
@@ -85,7 +85,7 @@ public:
         return kernel_fault_t::INVALID_NODE_LINK;
     }
 
-    [[nodiscard]] kernel_fault_t link_before(node_t* insert_before) {
+    [[nodiscard]] kernel_fault_t link_before(node_t* insert_before) noexcept {
         if (
             insert_before != nullptr && this->is_detached() 
             && !insert_before->is_detached() && insert_before != this

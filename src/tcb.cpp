@@ -58,7 +58,7 @@ void tcb_t::link_wait_node_after(node_t<tcb_t>* target) noexcept {
 }
 
 void tcb_t::link_wait_node_before(node_t<tcb_t>* target) noexcept {
-    kernel_fault_t ret = wait_node.link(target->get_prev());
+    kernel_fault_t ret = wait_node.link_before(target);
     kernel_check(ret);
 }
 
