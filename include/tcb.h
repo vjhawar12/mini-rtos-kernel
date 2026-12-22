@@ -66,11 +66,9 @@ private:
     uint32_t size = 0;
     uint8_t* sp = 0;
     bool allocation_successful = false;
-    const size_t ALIGNED = 8U;
-    const size_t MIN_TASK_SIZE = 256U;
 public:
     task_stack_t(uint32_t requested_bytes) {
-        if (requested_bytes >= MIN_TASK_SIZE) {
+        if (requested_bytes >= MIN_TASK_SIZE && requested_bytes <= STACK_POOL_SIZE) {
             uint32_t requested_bytes_aligned = (requested_bytes + ALIGNED - 1) & ~(ALIGNED - 1);
             uint32_t remaining_bytes = STACK_POOL_SIZE - total_bytes_used;
             if (requested_bytes_aligned <= remaining_bytes) {

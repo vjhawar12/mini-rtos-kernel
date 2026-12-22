@@ -286,13 +286,13 @@ public:
     rtos_event_group_t() = default;
 
     // block running task until wait_or is true
-    bool wait_bits_or(uint32_t bits) {
+    void wait_bits_or(uint32_t bits) {
         this->bits = bits;
         rtos_task_t::rtos_task_delay_until(condition_t(wait_or, this));
     }
 
     // block running task until wait_and is true
-    bool wait_bits_and(uint32_t bits) {
+    void wait_bits_and(uint32_t bits) {
         this->bits = bits;
         rtos_task_t::rtos_task_delay_until(condition_t(wait_and, this));
     }

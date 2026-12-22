@@ -73,7 +73,7 @@ void idle_task(void* params) {
 bool scheduler_t::scheduler_start() {
     if (!scheduler_t::scheduler_started) {
         scheduler_t::idle_task_handle = tcb_t::create_task(
-            &idle_task, nullptr, IDLE_TASK_PRIORITY, "idle task", 128
+            &idle_task, nullptr, IDLE_TASK_PRIORITY, "idle task", MIN_TASK_SIZE
         );
         scheduler_t::ready_tasks_bitmap.set(IDLE_TASK_PRIORITY);
         // schedule the idle task as the first task
