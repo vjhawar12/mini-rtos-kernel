@@ -32,32 +32,32 @@ state_node{this}, wait_node{this}, task{_task}, params{_params}, priority{_prior
     }
 }
 
-void tcb_t::unlink_state_node() {
+void tcb_t::unlink_state_node() noexcept {
     kernel_fault_t ret = state_node.unlink();
     kernel_check(ret);
 }
 
-void tcb_t::link_state_node_after(node_t<tcb_t>* target) {
+void tcb_t::link_state_node_after(node_t<tcb_t>* target) noexcept {
     kernel_fault_t ret = state_node.link(target);
     kernel_check(ret);
 }
 
-void tcb_t::link_state_node_before(node_t<tcb_t>* target) {
-    kernel_fault_t ret = state_node.link(target->get_prev());
+void tcb_t::link_state_node_before(node_t<tcb_t>* target) noexcept {
+    kernel_fault_t ret = state_node.link_before(target);
     kernel_check(ret);
 }
 
-void tcb_t::unlink_wait_node() {
+void tcb_t::unlink_wait_node() noexcept {
     kernel_fault_t ret = wait_node.unlink();
     kernel_check(ret);
 }
 
-void tcb_t::link_wait_node_after(node_t<tcb_t>* target) {
+void tcb_t::link_wait_node_after(node_t<tcb_t>* target) noexcept {
     kernel_fault_t ret = wait_node.link(target);
     kernel_check(ret);
 }
 
-void tcb_t::link_wait_node_before(node_t<tcb_t>* target) {
+void tcb_t::link_wait_node_before(node_t<tcb_t>* target) noexcept {
     kernel_fault_t ret = wait_node.link(target->get_prev());
     kernel_check(ret);
 }
@@ -84,6 +84,6 @@ task_handle_t* tcb_t::rtos_task_create(task_t _task, void* _params, uint8_t _pri
 }
 
 // call this to inspect the register value for a task anytime it is currently not running (like from another task or a exception handler)
-const cpu_regs_t* task_stack_t::debug_frame() const {
+const cpu_regs_t* task_stack_t::debug_frame() const noexcept {
     return reinterpret_cast<const cpu_regs_t*>(sp);
 }
