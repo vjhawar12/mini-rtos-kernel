@@ -1,6 +1,7 @@
 #include "tcb.h"
 #include "scheduler.h"
 #include "node.h"
+#include "kernel_fault.h"
 
 int tcb_t::task_count = 0;
 uint32_t stack_pool_t::total_bytes_used = 0;
@@ -32,27 +33,33 @@ state_node{this}, wait_node{this}, task{_task}, params{_params}, priority{_prior
 }
 
 void tcb_t::unlink_state_node() {
-    state_node.unlink();
+    kernel_fault_t ret = state_node.unlink();
+    kernel_check(ret);
 }
 
 void tcb_t::link_state_node_after(node_t<tcb_t>* target) {
-    state_node.link(target);
+    kernel_fault_t ret = state_node.link(target);
+    kernel_check(ret);
 }
 
 void tcb_t::link_state_node_before(node_t<tcb_t>* target) {
-    state_node.link(target->get_prev());
+    kernel_fault_t ret = state_node.link(target->get_prev());
+    kernel_check(ret);
 }
 
 void tcb_t::unlink_wait_node() {
-    wait_node.unlink();
+    kernel_fault_t ret = wait_node.unlink();
+    kernel_check(ret);
 }
 
 void tcb_t::link_wait_node_after(node_t<tcb_t>* target) {
-    wait_node.link(target);
+    kernel_fault_t ret = wait_node.link(target);
+    kernel_check(ret);
 }
 
 void tcb_t::link_wait_node_before(node_t<tcb_t>* target) {
-    wait_node.link(target->get_prev());
+    kernel_fault_t ret = wait_node.link(target->get_prev());
+    kernel_check(ret);
 }
 
 // have the scheduler create the first dummy task to initialize the ready_tasks_start pointer

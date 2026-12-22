@@ -20,6 +20,31 @@ static inline __attribute__((always_inline)) void set_psp(uint32_t top_of_stack)
     __asm__ volatile ("MSR PSP, %0" : : "r" (top_of_stack));
 }
 
+#define __WFI()                             __asm__ volatile ("wfi":::"memory")
+
+/**
+  \brief   Enable IRQ Interrupts
+  \details Enables IRQ interrupts by clearing special-purpose register PRIMASK.
+           Can only be executed in Privileged modes.
+ */
+static inline __attribute__((always_inline)) void __enable_irq(void)
+{
+  __asm__ volatile ("cpsie i" : : : "memory");
+}
+
+
+/**
+  \brief   Disable IRQ Interrupts
+  \details Disables IRQ interrupts by setting special-purpose register PRIMASK.
+           Can only be executed in Privileged modes.
+ */
+static inline __attribute__((always_inline)) void __disable_irq(void)
+{
+  __asm__ volatile ("cpsid i" : : : "memory");
+}
+
+
+
 // user-defined hooks 
 extern "C" {
 	// performs the equivalent of NVIC_SetPriority(PENDSV_IRQ_N, 0xFF);

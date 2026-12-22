@@ -18,18 +18,19 @@ set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
 # Create an executable target from the source file
-add_library(custom_rtos STATIC
+add_library(mini_rtos_kernel STATIC
 src/scheduler.cpp
 src/rtos_task.cpp
 src/tcb.cpp
 src/cpu_port.cpp
 src/hardware_policy.cpp
 src/rtos_mutex.cpp
+src/kernel_fault.cpp
 )
 
-target_include_directories(custom_rtos PUBLIC include)
+target_include_directories(mini_rtos_kernel PUBLIC include)
 
-target_compile_definitions(custom_rtos PUBLIC
+target_compile_definitions(mini_rtos_kernel PUBLIC
     MAIN_CLOCK_FREQ=${MAIN_CLOCK_FREQ}
     STACK_POOL_SIZE=${STACK_POOL_SIZE}
 )
