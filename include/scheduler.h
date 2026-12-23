@@ -52,12 +52,14 @@ protected:
     static bool scheduler_started;
     // preemptive scheduling + round robin for boosted and equal priority tasks
     static void select_next_task();
+    static void _rtos_task_resume(tcb_t*);
+    static void make_ready(tcb_t* task) noexcept;
     // tcb_t can see the private members of scheduler_t so it can access the ready_tasks array and bitmap
     // but other classes shouldn't be able to see the private members of scheduler_t 
     friend class tcb_t;
     friend class rtos_task_t;
     friend class rtos_mutex_t;
-     template <timer_mode_t mode, uint32_t duration>
+    template <timer_mode_t mode, uint32_t duration>
     friend class wall_timer_t;
     template<uint32_t N>
     friend class sempahore_base_t;
@@ -65,7 +67,6 @@ protected:
     friend void PendSV_Handler();
     friend uint32_t* pendsv_switch_context(uint32_t*);
     friend void idle_task(void*);
-    static void _rtos_task_resume(tcb_t*);
 
 public:
     // scheduler start should be called after all tasks have been created and the scheduler is ready to start running tasks

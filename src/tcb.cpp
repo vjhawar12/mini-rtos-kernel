@@ -19,6 +19,7 @@ public:
                 arena_pool_t::arena_pool + (sizeof(tcb_t) * tcb_t::task_count)
             ) tcb_t(_task, _params, _priority, _task_name, size);
             if (!new_task->stack.allocated_successfully()) {
+                new_task->~tcb_t();
                 return nullptr;
             }
             tcb_t::task_count++;
@@ -31,13 +32,9 @@ public:
 alignas(8) uint8_t arena_pool_t::arena_pool[sizeof(tcb_t) * MAX_TASKS] = {};
 
 tcb_t::tcb_t(task_t _task, void* _params, uint8_t _priority, const char* _task_name, uint32_t _size) :
-state_node{this}, wait_node{this}, task{_task}, params{_params}, priority{_priority}, task_name{_task_name}, stack{_size}
-{
-    if (stack.allocated_successfully()) {
-        scheduler_t::ready_tasks_bitmap.set(priority);
-        state = READY;
-    }
-}
+state_node{this}, wait_node{this}, task{_task}, 
+params{_params}, priority{_priority}, task_name{_task_name}, 
+stack{_size} {}
 
 void tcb_t::unlink_state_node() noexcept {
     kernel_fault_t ret = state_node.unlink();
@@ -75,9 +72,9 @@ tcb_t* tcb_t::create_task(task_t _task, void* _params, uint8_t _priority, const 
         return nullptr;
     }
     tcb_t* new_task = arena_pool_t::allocate(_task, _params, _priority, _task_name, _size);
-    if (new_task == nullptr) return nullptr;
-    new_task->link_state_node_before(&(scheduler_t::ready_tasks[_priority]));
-    return new_task->state_node.get_owner();
+    if (new_task == nullptr || !new_task->stack.allocated_successfully()) return nullptr;
+    scheduler_t::make_ready(new_task);
+    return new_task;
 }
 
 task_handle_t* tcb_t::rtos_task_create(task_t _task, void* _params, uint8_t _priority, const char* _task_name,  uint32_t _size) {

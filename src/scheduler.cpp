@@ -70,6 +70,12 @@ void idle_task(void* params) {
     }
 }
 
+void scheduler_t::make_ready(tcb_t* task) noexcept {
+    task->link_state_node_before(&(scheduler_t::ready_tasks[task->priority]));
+    scheduler_t::ready_tasks_bitmap.set(task->priority);
+    task->state = READY;
+}
+
 bool scheduler_t::scheduler_start() {
     if (!scheduler_t::scheduler_started) {
         scheduler_t::idle_task_handle = tcb_t::create_task(
