@@ -1,4 +1,5 @@
 #include "tcb.h"
+#include "config.h"
 #include "scheduler.h"
 #include "node.h"
 #include "kernel_fault.h"
@@ -9,19 +10,25 @@ alignas(8) uint8_t stack_pool_t::stack_buffer[STACK_POOL_SIZE] = {};
 
 class arena_pool_t {
 protected:
-    alignas(8) static uint8_t arena_pool[sizeof(tcb_t) * MAX_TASKS];
-    static uint32_t arena_offset;
+    // cortex m requires 8 byte alignment but tcb_t might have other alignment constraints
+    alignas(8) alignas(tcb_t) static uint8_t arena_pool[sizeof(tcb_t) * MAX_TASKS];
 public:
     static tcb_t* allocate(task_t _task, void* _params, uint8_t _priority, const char* _task_name, uint32_t size) {
-        tcb_t* new_task = new (arena_pool_t::arena_pool + arena_pool_t::arena_offset) tcb_t(_task, _params, _priority, _task_name, size);
-        if (!new_task->stack.allocated_successfully()) {return nullptr;}
-        arena_offset += sizeof(tcb_t);
-        return new_task;
+        if (tcb_t::task_count < MAX_TASKS) {
+            tcb_t* new_task = new (
+                arena_pool_t::arena_pool + (sizeof(tcb_t) * tcb_t::task_count)
+            ) tcb_t(_task, _params, _priority, _task_name, size);
+            if (!new_task->stack.allocated_successfully()) {
+                return nullptr;
+            }
+            tcb_t::task_count++;
+            return new_task;
+        }
+        return nullptr;
     }
 };
 
 alignas(8) uint8_t arena_pool_t::arena_pool[sizeof(tcb_t) * MAX_TASKS] = {};
-uint32_t arena_pool_t::arena_offset = 0;
 
 tcb_t::tcb_t(task_t _task, void* _params, uint8_t _priority, const char* _task_name, uint32_t _size) :
 state_node{this}, wait_node{this}, task{_task}, params{_params}, priority{_priority}, task_name{_task_name}, stack{_size}
@@ -69,7 +76,6 @@ tcb_t* tcb_t::create_task(task_t _task, void* _params, uint8_t _priority, const 
     }
     tcb_t* new_task = arena_pool_t::allocate(_task, _params, _priority, _task_name, _size);
     if (new_task == nullptr) return nullptr;
-    task_count++;
     new_task->link_state_node_before(&(scheduler_t::ready_tasks[_priority]));
     return new_task->state_node.get_owner();
 }

@@ -116,6 +116,13 @@ public:
     }
 };
 
+/* 
+TCBs are constructed in statically reserved memory	
+TCB addresses satisfy their alignment requirements
+Arena cannot be exhausted beyond its capacity
+Failed stack allocation doesn't consume an arena slot	
+Failed object construction is handled with correct lifetime semantics
+*/
 class tcb_t {
 private:
     // forbidding heap allocation of tcb_t structure both inside the RTOS kernel and externally by users
