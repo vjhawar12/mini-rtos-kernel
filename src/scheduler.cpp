@@ -87,7 +87,8 @@ void scheduler_t::register_starvation_deadline(tcb_t* task) noexcept {
     node_t<tcb_t>* head = scheduler_t::starvation_tasks.get_next();
     while (
         head != &scheduler_t::starvation_tasks && 
-        head->get_owner()->starvation_deadline <= task->starvation_deadline
+        head->get_owner()->starvation_deadline <= task->starvation_deadline && 
+        !head->get_owner()->boostable
     ) {
         head = head->get_next();
     }
@@ -109,20 +110,19 @@ bool scheduler_t::scheduler_start() {
         scheduler_t::idle_task_handle = tcb_t::create_task(
             &idle_task, nullptr, IDLE_TASK_PRIORITY, "idle task", MIN_TASK_SIZE
         );
-        scheduler_t::ready_tasks_bitmap.set(IDLE_TASK_PRIORITY);
-        // schedule the idle task as the first task
-        scheduler_t::running_task = scheduler_t::idle_task_handle;
         uint32_t return_code = SysTick_Config(MAIN_CLOCK_FREQ / 1000);
         if (return_code != 0) {
             // update errno
             return false;
         }
+        // schedule the first task
+        scheduler_t::select_next_task();
         // set PendSV interrupt priority to the lowest priority so it never preempts hardware interrupts
         set_pendsv_lowest_prio();
         // set the initial value of the process stack pointer to the idle task's SP
         set_psp(scheduler_t::running_task->stack.get_sp());
         scheduler_t::scheduler_started = true;
-        // launch the idle task
+        // launch the first task
         running_task->task(running_task->params);
 	    return true;
     }
@@ -160,39 +160,35 @@ other tasks get scheduled based on priority and run until they're interrupted/pr
 */
 
 void scheduler_t::select_next_task() {
-    if (tcb_t::task_count == 1) {
-        next_task_to_run = running_task;
-    } else {
-        // check for any boosted tasks
-        node_t<tcb_t>* boosted_tasks_start = boosted_tasks.get_next();
-        if (!boosted_tasks.is_empty()) {
-            next_task_to_run = boosted_tasks_start->get_owner();
-            exit_idle_task();
-            // remove task from boosted task list and put it back into ready
-            tcb_t* task = boosted_tasks_start->get_owner();
-            task->unlink_state_node();
-            task->link_state_node_before(&(ready_tasks[task->priority]));
-            ready_tasks_bitmap.set(task->priority);
-        } 
-        // check for any regular tasks
-        else if (ready_tasks_bitmap.any()) {
-            exit_idle_task();
-            // no boosted tasks; scheduled based on priority now
-            int index = get_highest_set_bit<MAX_PRIORITY>(ready_tasks_bitmap);
-            // if highest priority task is of current priority then just schedule the next task in the same bucket
-            if (index == next_task_to_run->priority) {
-                if (next_task_to_run->state_node.get_owner() != next_task_to_run) {
-                    next_task_to_run = next_task_to_run->state_node.get_owner();
-                }
+    // check for any boosted tasks
+    node_t<tcb_t>* boosted_tasks_start = boosted_tasks.get_next();
+    if (!boosted_tasks.is_empty()) {
+        next_task_to_run = boosted_tasks_start->get_owner();
+        exit_idle_task();
+        // remove task from boosted task list and put it back into ready
+        tcb_t* task = boosted_tasks_start->get_owner();
+        task->unlink_state_node();
+        task->link_state_node_before(&(ready_tasks[task->priority]));
+        ready_tasks_bitmap.set(task->priority);
+    } 
+    // check for any regular tasks
+    else if (ready_tasks_bitmap.any()) {
+        exit_idle_task();
+        // no boosted tasks; scheduled based on priority now
+        int index = get_highest_set_bit<MAX_PRIORITY>(ready_tasks_bitmap);
+        // if highest priority task is of current priority then just schedule the next task in the same bucket
+        if (next_task_to_run != nullptr && index == next_task_to_run->priority) {
+            if (next_task_to_run->state_node.get_owner() != next_task_to_run) {
+                next_task_to_run = next_task_to_run->state_node.get_owner();
             }
-            // schedule the task of highest priority
-            else {
-                next_task_to_run = ready_tasks[index].get_next()->get_owner();
-            }
-        } else {
-            next_task_to_run = idle_task_handle;
-            enter_idle_task();
         }
+        // schedule the task of highest priority
+        else {
+            next_task_to_run = ready_tasks[index].get_next()->get_owner();
+        }
+    } else {
+        next_task_to_run = idle_task_handle;
+        enter_idle_task();
     }
 }
 
@@ -221,7 +217,7 @@ void scheduler_t::_rtos_task_resume(tcb_t* task) {
 
 void SysTick_Handler(void) {
     // wake up sleeping tasks waiting for a time based deadline that has elapsed
-    node_t<tcb_t>* blocking_tasks_head = &scheduler_t::blocking_tasks;
+    node_t<tcb_t>* blocking_tasks_head = scheduler_t::blocking_tasks.get_next();
     if (scheduler_t::get_current_tick() >= blocking_tasks_head->get_owner()->wake_up_tick) {
         while (blocking_tasks_head != scheduler_t::blocking_tasks.get_prev()) {
             if (
