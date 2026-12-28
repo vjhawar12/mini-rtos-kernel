@@ -15,6 +15,7 @@ node_t<tcb_t> scheduler_t::blocking_condition_tasks = {};
 // list of nodes for suspended tasks (not able to run until out of suspended state)
 // default constructor invoked to create sentinel node
 node_t<tcb_t> scheduler_t::suspended_tasks = {};
+node_t<tcb_t> scheduler_t::starvation_tasks = {};
 // list of nodes for boosted tasks
 // default constructor invoked to create sentinel node
 node_t<tcb_t> scheduler_t::boosted_tasks = {};
@@ -26,6 +27,7 @@ tcb_t* scheduler_t::idle_task_handle = nullptr;
 uint64_t scheduler_t::current_tick = 0;
 node_t<tcb_t> dummy_nodes[MAX_PRIORITY + 1];
 bool scheduler_t::scheduler_started = false;
+volatile bool wake_up = false;
 
 extern "C" void SysTick_Handler();
 extern "C" void PendSV_Handler();
@@ -41,11 +43,22 @@ int get_highest_set_bit(const std::bitset<max + 1>& bitset) {
     return 0;
 }
 
-// scheduler should call __sev() and set wake_up when timeslice is up 
+void exit_idle_task() {
+    wake_up = true;
+    // memory barrier to ensure wake_up is visible before __sev()
+    __dsb();
+    __sev();
+}
+
+inline void enter_idle_task() {
+    wake_up = false;
+}
+
+// scheduler should call __sev() and set wake_up when a non-idle task is ready to be scheduled
 void idle_task(void* params) {
     (void)params;
     while(1) {
-        // does not sleep if event register set by __sev()
+        // exit upon wake_up = true and __sev()
         while (!wake_up) {
             __wfe();
         }
@@ -83,10 +96,12 @@ void scheduler_t::register_starvation_deadline(tcb_t* task) noexcept {
 }
 
 void scheduler_t::make_ready(tcb_t* task) noexcept {
-    task->link_state_node_before(&(scheduler_t::ready_tasks[task->priority]));
-    scheduler_t::ready_tasks_bitmap.set(task->priority);
-    task->state = READY;
-    scheduler_t::register_starvation_deadline(task);
+    if (task->priority > IDLE_TASK_PRIORITY) {
+        task->link_state_node_before(&(scheduler_t::ready_tasks[task->priority]));
+        scheduler_t::ready_tasks_bitmap.set(task->priority);
+        task->state = READY;
+        scheduler_t::register_starvation_deadline(task);
+    }
 }
 
 bool scheduler_t::scheduler_start() {
@@ -134,11 +149,13 @@ void scheduler_t::process_starvation_deadlines() noexcept {
 
 /*
 scheduling priority order:
-    1. boosted tasks
-    2. tasks from high priority to low priority
-    3. idle task
+    1. critical tasks
+    2. boosted tasks (if enabled)
+    3. tasks from high priority to low priority
+    4. idle task if no tasks are ready
 
-boosted and idle task get a fixed short timeslice and the kernel always schedules them regularly
+boosted tasks get a fixed short timeslice and the kernel schedules them regularly
+idle task puts CPU in low power mode and runs until a non-idle task is ready
 other tasks get scheduled based on priority and run until they're interrupted/pre-empted
 */
 
@@ -150,12 +167,16 @@ void scheduler_t::select_next_task() {
         node_t<tcb_t>* boosted_tasks_start = boosted_tasks.get_next();
         if (!boosted_tasks.is_empty()) {
             next_task_to_run = boosted_tasks_start->get_owner();
+            exit_idle_task();
             // remove task from boosted task list and put it back into ready
             tcb_t* task = boosted_tasks_start->get_owner();
             task->unlink_state_node();
             task->link_state_node_before(&(ready_tasks[task->priority]));
             ready_tasks_bitmap.set(task->priority);
-        } else {
+        } 
+        // check for any regular tasks
+        else if (ready_tasks_bitmap.any()) {
+            exit_idle_task();
             // no boosted tasks; scheduled based on priority now
             int index = get_highest_set_bit<MAX_PRIORITY>(ready_tasks_bitmap);
             // if highest priority task is of current priority then just schedule the next task in the same bucket
@@ -168,6 +189,9 @@ void scheduler_t::select_next_task() {
             else {
                 next_task_to_run = ready_tasks[index].get_next()->get_owner();
             }
+        } else {
+            next_task_to_run = idle_task_handle;
+            enter_idle_task();
         }
     }
 }

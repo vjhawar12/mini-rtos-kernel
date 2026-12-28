@@ -43,8 +43,10 @@ static inline __attribute__((always_inline)) void __disable_irq(void)
   __asm__ volatile ("cpsid i" : : : "memory");
 }
 
+#define __wfi() __asm__ volatile ("wfi":::"memory")
 #define __wfe() __asm__ volatile ("wfe":::"memory")
 #define __sev() __asm__ volatile ("sev")
+#define __dsb() __asm__ volatile ("dsb 0xF":::"memory");
 
 
 // user-defined hooks 
