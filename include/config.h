@@ -23,4 +23,9 @@
 #define MIN_TASK_SIZE 256U
 #endif
 
+#ifndef BOOSTING_ENABLED
+#define BOOSTING_ENABLED
+#define MIN_STARVATION_PERIOD 10
+#endif
+
 #endif

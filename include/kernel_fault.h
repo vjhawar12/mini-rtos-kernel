@@ -12,6 +12,7 @@ enum class kernel_fault_t : uint8_t {
     STACK_OVERFLOW = 4,
     INVALID_CONTEXT_SWITCH = 5,
     TASK_ALLOCATION_FAILURE = 6,
+    FAULT_UNKNOWN = 7
 };
 
 // recommended to override in config.h

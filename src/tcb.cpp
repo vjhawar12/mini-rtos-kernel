@@ -62,6 +62,22 @@ task_handle_t* tcb_t::rtos_task_create(task_t _task, void* _params, uint8_t _pri
     );
 }
 
+#ifdef BOOSTING_ENABLED
+task_handle_t* tcb_t::rtos_task_create(task_t _task, void* _params, uint8_t _priority, const char* _task_name,  uint32_t _size, uint64_t starvation_period) {
+    if (_priority == IDLE_TASK_PRIORITY) return nullptr;
+    tcb_t* task = tcb_t::create_task(
+            _task, _params, _priority, _task_name, _size
+            );
+    if (task != nullptr) {
+        if (starvation_period < MIN_STARVATION_PERIOD) {
+            starvation_period = MIN_STARVATION_PERIOD;
+        }
+        task->starvation_period = starvation_period;
+    }
+    return reinterpret_cast<task_handle_t*>(task);
+}
+#endif
+
 // call this to inspect the register value for a task anytime it is currently not running (like from another task or a exception handler)
 const cpu_regs_t* task_stack_t::debug_frame() const noexcept {
     return reinterpret_cast<const cpu_regs_t*>(sp);

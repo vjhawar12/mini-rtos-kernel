@@ -28,7 +28,7 @@ uint64_t scheduler_t::current_tick = 0;
 node_t<tcb_t> dummy_nodes[MAX_PRIORITY + 1];
 bool scheduler_t::scheduler_started = false;
 volatile bool wake_up = false;
-
+// dummy instance for idle task initialization
 scheduler_t scheduler_t::instance{};
 
 extern "C" void SysTick_Handler();
@@ -76,6 +76,9 @@ scheduler_t::scheduler_t() noexcept {
         "idle task", 
         MIN_TASK_SIZE
     );
+    if (idle_task_handle == nullptr) {
+        trigger_kernel_fault(kernel_fault_t::FAULT_UNKNOWN);
+    }
 }
 
 void scheduler_t::updated_boosted_list(node_t<tcb_t>* head) noexcept {
@@ -169,6 +172,7 @@ other tasks get scheduled based on priority and run until they're interrupted/pr
 
 void scheduler_t::select_next_task() {
     // check for any boosted tasks
+    #ifdef BOOSTING_ENABLED
     if (!boosted_tasks.is_empty()) {
         node_t<tcb_t>* boosted_tasks_start = boosted_tasks.get_next();
         next_task_to_run = boosted_tasks_start->get_owner();
@@ -179,8 +183,10 @@ void scheduler_t::select_next_task() {
         task->link_state_node_before(&(ready_tasks[task->priority]));
         ready_tasks_bitmap.set(task->priority);
     } 
+    else 
+    #endif
     // check for any regular tasks
-    else if (ready_tasks_bitmap.any()) {
+    if (ready_tasks_bitmap.any()) {
         exit_idle_task();
         // no boosted tasks; scheduled based on priority now
         int index = get_highest_set_bit<MAX_PRIORITY>(ready_tasks_bitmap);
@@ -255,8 +261,10 @@ void SysTick_Handler(void) {
             scheduler_t::_rtos_task_resume(blocking_condition_tasks_head->get_owner());
         }
     }
+    #ifdef BOOSTING_ENABLED
     // update boosted list
     scheduler_t::process_starvation_deadlines();
+    #endif
     // increment the current tick
     scheduler_t::current_tick++;
     // yield control
