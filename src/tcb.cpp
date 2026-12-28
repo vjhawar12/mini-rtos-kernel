@@ -36,36 +36,6 @@ state_node{this}, wait_node{this}, task{_task},
 params{_params}, priority{_priority}, task_name{_task_name}, 
 stack{_size} {}
 
-void tcb_t::unlink_state_node() noexcept {
-    kernel_fault_t ret = state_node.unlink();
-    kernel_check(ret);
-}
-
-void tcb_t::link_state_node_after(node_t<tcb_t>* target) noexcept {
-    kernel_fault_t ret = state_node.link(target);
-    kernel_check(ret);
-}
-
-void tcb_t::link_state_node_before(node_t<tcb_t>* target) noexcept {
-    kernel_fault_t ret = state_node.link_before(target);
-    kernel_check(ret);
-}
-
-void tcb_t::unlink_wait_node() noexcept {
-    kernel_fault_t ret = wait_node.unlink();
-    kernel_check(ret);
-}
-
-void tcb_t::link_wait_node_after(node_t<tcb_t>* target) noexcept {
-    kernel_fault_t ret = wait_node.link(target);
-    kernel_check(ret);
-}
-
-void tcb_t::link_wait_node_before(node_t<tcb_t>* target) noexcept {
-    kernel_fault_t ret = wait_node.link_before(target);
-    kernel_check(ret);
-}
-
 // have the scheduler create the first dummy task to initialize the ready_tasks_start pointer
 tcb_t* tcb_t::create_task(task_t _task, void* _params, uint8_t _priority, const char* _task_name, uint32_t _size) {
     if (_task == nullptr || task_count >= MAX_TASKS || _priority > MAX_PRIORITY) {

@@ -1,5 +1,6 @@
 #include "scheduler.h"
 #include "config.h"
+#include "kernel_fault.h"
 #include "tcb.h"
 #include "cpu_port.h"
 
@@ -40,33 +41,47 @@ int get_highest_set_bit(const std::bitset<max + 1>& bitset) {
     return 0;
 }
 
+// scheduler should call __sev() and set wake_up when timeslice is up 
 void idle_task(void* params) {
     (void)params;
     while(1) {
-        // walk through the list of runnable tasks and determine if the task has been starved too long
-        // if so add it to boosted lists which gets highest priority from the scheduler
-        // each boosted task would have a fixed timeslice and after execution would be immediately removed from the boosted list
-        for (int i = MIN_PRIORITY; i <= MAX_PRIORITY; i++) {
-            node_t<tcb_t>* node = scheduler_t::ready_tasks[i].get_next();
-            node_t<tcb_t>* next_node = node->get_next();
-            tcb_t* task = node->get_owner();
-            // task might be nullptr if the sentinel's next node is itself
-            while (task != nullptr) {
-                if (scheduler_t::get_current_tick() - task->last_tick_scheduled >= task->starvation_period) {
-                    task->unlink_state_node();
-                    task->link_state_node_before(&scheduler_t::boosted_tasks);
-                    // if the task moved to boosted list was the only one in the priority bucket
-                    // then the bitmap needs to be updated since that bucket no longer has any ready tasks
-                    if (scheduler_t::ready_tasks[i].is_empty()) {
-                        scheduler_t::ready_tasks_bitmap.reset(i);
-                    }
-                }
-                // advance node
-                node = next_node;
-                task = node->get_owner();
-                next_node = next_node->get_next();
-            }
+        // does not sleep if event register set by __sev()
+        while (!wake_up) {
+            __wfe();
         }
+    }
+}
+
+void scheduler_t::updated_boosted_list(node_t<tcb_t>* head) noexcept {
+    // walk through the list of starved tasks which contains just the tasks eligible for boosting
+    // and add them to the boosted task list
+    // each boosted task would have a fixed timeslice and after execution would be immediately removed from the boosted list
+    node_t<tcb_t>* node = head->get_next();
+    while (node != head) {
+        node->get_owner()->unlink_state_node();
+        node->get_owner()->link_state_node_after(scheduler_t::boosted_tasks.get_next());
+        uint8_t priority = node->get_owner()->priority;
+        if (scheduler_t::ready_tasks[priority].is_empty()) {
+            scheduler_t::ready_tasks_bitmap.reset(priority);
+        }
+        node = node->get_next();
+    }
+}
+
+void scheduler_t::register_starvation_deadline(tcb_t* task) noexcept {
+    task->starvation_deadline = scheduler_t::get_current_tick() + task->starvation_period;
+    node_t<tcb_t>* head = scheduler_t::starvation_tasks.get_next();
+    while (head != &scheduler_t::starvation_tasks) {
+        if (
+            head->get_owner()->is_eligible_to_boost() && 
+            head->get_owner()->starvation_deadline <= task->starvation_deadline
+        ) {
+            kernel_fault_t ret = task->starvation_node.unlink();
+            kernel_check(ret);
+            ret = task->starvation_node.link(head);
+            kernel_check(ret);   
+        }
+        head = head->get_next();
     }
 }
 
@@ -74,6 +89,7 @@ void scheduler_t::make_ready(tcb_t* task) noexcept {
     task->link_state_node_before(&(scheduler_t::ready_tasks[task->priority]));
     scheduler_t::ready_tasks_bitmap.set(task->priority);
     task->state = READY;
+    scheduler_t::register_starvation_deadline(task);
 }
 
 bool scheduler_t::scheduler_start() {
@@ -99,6 +115,24 @@ bool scheduler_t::scheduler_start() {
 	    return true;
     }
     return false;
+}
+
+void scheduler_t::process_starvation_deadlines() noexcept {
+    node_t<tcb_t>* head = scheduler_t::starvation_tasks.get_next();
+    uint64_t now = scheduler_t::get_current_tick();
+    // iterate over starvation tasks to find the first element whose starvation deadline has elapsed
+    // and insert that element plus all the rest right after it into the boosted tasks list
+    bool found = false;
+    while (head != &scheduler_t::starvation_tasks) {
+        if (head->get_owner()->starvation_deadline <= now) {
+            found = true;
+            break;
+        }
+        head = head->get_next();
+    }
+    if (found) {
+        scheduler_t::updated_boosted_list(head);
+    }
 }
 
 /*

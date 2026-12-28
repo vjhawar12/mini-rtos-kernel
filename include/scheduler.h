@@ -9,6 +9,7 @@
 extern "C" void SysTick_Handler();
 extern "C" void PendSV_Handler();
 extern "C" uint32_t* pendsv_switch_context(uint32_t* psp);
+extern volatile bool wake_up;
 class tcb_t;
 class task_handle_t;
 class rtos_task_t;
@@ -38,6 +39,7 @@ protected:
     static node_t<tcb_t> blocking_tasks;
     static node_t<tcb_t> blocking_condition_tasks;
     static node_t<tcb_t> suspended_tasks;
+    static node_t<tcb_t> starvation_tasks;
     template <timer_mode_t mode, uint32_t duration>
     static node_t<wall_timer_t<mode, duration>> wall_timers;
     // a boosted task is a task that's been starved for too long and needs to run so it gets priority over even the highest priority tasks
@@ -54,6 +56,9 @@ protected:
     static void select_next_task();
     static void _rtos_task_resume(tcb_t*);
     static void make_ready(tcb_t* task) noexcept;
+    static void register_starvation_deadline(tcb_t* task) noexcept;
+    static void process_starvation_deadlines() noexcept;
+    static void updated_boosted_list(node_t<tcb_t>* head) noexcept;
     // tcb_t can see the private members of scheduler_t so it can access the ready_tasks array and bitmap
     // but other classes shouldn't be able to see the private members of scheduler_t 
     friend class tcb_t;
