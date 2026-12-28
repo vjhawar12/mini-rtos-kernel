@@ -137,7 +137,7 @@ private:
     // private create_task function that returns tcb_t* used internally
     static tcb_t* create_task(task_t _task, void* _params, uint8_t _priority, const char* _task_name, uint32_t _size);
     static int task_count;
-    bool boostable;
+    bool boostable = false;
     // intrusive pointer instance to track the state in a doubly linked list without using STL List
     node_t<tcb_t> state_node{};
     // intrusive pointer instance to track when task is waiting for an event
@@ -164,8 +164,8 @@ public:
     // our kernel forefully schedules low priority tasks if they've been starved for too long
     // last_tick_scheduled and starvation_period tracks that
     uint64_t last_tick_scheduled = 0;
-    uint32_t starvation_deadline = 0;
-    uint32_t starvation_period = 0;
+    uint64_t starvation_deadline = 0;
+    uint64_t starvation_period = 0;
     inline void unlink_state_node() noexcept {
         kernel_fault_t ret = state_node.unlink();
         kernel_check(ret);

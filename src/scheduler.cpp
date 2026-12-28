@@ -57,7 +57,8 @@ void scheduler_t::updated_boosted_list(node_t<tcb_t>* head) noexcept {
     // and add them to the boosted task list
     // each boosted task would have a fixed timeslice and after execution would be immediately removed from the boosted list
     node_t<tcb_t>* node = head->get_next();
-    while (node != head) {
+    while (node != head && !node->is_sentinel()) {
+        node->get_owner()->unlink_starvation_node();
         node->get_owner()->unlink_state_node();
         node->get_owner()->link_state_node_after(scheduler_t::boosted_tasks.get_next());
         uint8_t priority = node->get_owner()->priority;
@@ -71,18 +72,14 @@ void scheduler_t::updated_boosted_list(node_t<tcb_t>* head) noexcept {
 void scheduler_t::register_starvation_deadline(tcb_t* task) noexcept {
     task->starvation_deadline = scheduler_t::get_current_tick() + task->starvation_period;
     node_t<tcb_t>* head = scheduler_t::starvation_tasks.get_next();
-    while (head != &scheduler_t::starvation_tasks) {
-        if (
-            head->get_owner()->is_eligible_to_boost() && 
-            head->get_owner()->starvation_deadline <= task->starvation_deadline
-        ) {
-            kernel_fault_t ret = task->starvation_node.unlink();
-            kernel_check(ret);
-            ret = task->starvation_node.link(head);
-            kernel_check(ret);   
-        }
+    while (
+        head != &scheduler_t::starvation_tasks && 
+        head->get_owner()->starvation_deadline <= task->starvation_deadline
+    ) {
         head = head->get_next();
     }
+    kernel_fault_t ret = task->starvation_node.link_before(head);
+    kernel_check(ret);   
 }
 
 void scheduler_t::make_ready(tcb_t* task) noexcept {
@@ -179,9 +176,9 @@ uint64_t scheduler_t::get_current_tick() {
     return current_tick;
 }
 
- const tcb_t* scheduler_t::get_running_task() {
-    return scheduler_t::running_task;
- }
+const tcb_t* scheduler_t::get_running_task() {
+return scheduler_t::running_task;
+}
 
 void scheduler_t::rtos_task_yield() {
     // choose the next task
@@ -195,9 +192,7 @@ void scheduler_t::rtos_task_yield() {
 void scheduler_t::_rtos_task_resume(tcb_t* task) {
     if (task == nullptr) {return;}
     task->unlink_state_node();
-    task->link_state_node_before(&(scheduler_t::ready_tasks[task->priority]));
-    scheduler_t::ready_tasks_bitmap.set(task->priority);
-    task->state = READY;
+    make_ready(task);
 }
 
 void SysTick_Handler(void) {
@@ -223,6 +218,8 @@ void SysTick_Handler(void) {
             scheduler_t::_rtos_task_resume(blocking_condition_tasks_head->get_owner());
         }
     }
+    // update boosted list
+    scheduler_t::process_starvation_deadlines();
     // increment the current tick
     scheduler_t::current_tick++;
     // yield control

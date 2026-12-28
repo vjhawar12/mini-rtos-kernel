@@ -32,8 +32,8 @@ public:
 alignas(8) uint8_t arena_pool_t::arena_pool[sizeof(tcb_t) * MAX_TASKS] = {};
 
 tcb_t::tcb_t(task_t _task, void* _params, uint8_t _priority, const char* _task_name, uint32_t _size) :
-state_node{this}, wait_node{this}, task{_task}, 
-params{_params}, priority{_priority}, task_name{_task_name}, 
+state_node{this}, wait_node{this}, starvation_node{this},
+task{_task}, params{_params}, priority{_priority}, task_name{_task_name}, 
 stack{_size} {}
 
 // have the scheduler create the first dummy task to initialize the ready_tasks_start pointer
