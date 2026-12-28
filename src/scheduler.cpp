@@ -29,6 +29,8 @@ node_t<tcb_t> dummy_nodes[MAX_PRIORITY + 1];
 bool scheduler_t::scheduler_started = false;
 volatile bool wake_up = false;
 
+scheduler_t scheduler_t::instance{};
+
 extern "C" void SysTick_Handler();
 extern "C" void PendSV_Handler();
 extern "C" uint32_t SysTick_Config(uint32_t ticks);
@@ -65,6 +67,17 @@ void idle_task(void* params) {
     }
 }
 
+// private constructor to create idle task before main() runs
+scheduler_t::scheduler_t() noexcept {
+    idle_task_handle = tcb_t::create_task(
+        &idle_task, 
+        nullptr, 
+        IDLE_TASK_PRIORITY, 
+        "idle task", 
+        MIN_TASK_SIZE
+    );
+}
+
 void scheduler_t::updated_boosted_list(node_t<tcb_t>* head) noexcept {
     // walk through the list of starved tasks which contains just the tasks eligible for boosting
     // and add them to the boosted task list
@@ -79,7 +92,7 @@ void scheduler_t::updated_boosted_list(node_t<tcb_t>* head) noexcept {
 }
 
 void scheduler_t::register_starvation_deadline(tcb_t* task) noexcept {
-    if (task->is_eligible_to_boost()) {
+    if (task->boostable) {
         task->starvation_deadline = scheduler_t::get_current_tick() + task->starvation_period;
         node_t<tcb_t>* head = scheduler_t::starvation_tasks.get_next();
         while (
@@ -104,9 +117,6 @@ void scheduler_t::make_ready(tcb_t* task) noexcept {
 
 bool scheduler_t::scheduler_start() {
     if (!scheduler_t::scheduler_started) {
-        scheduler_t::idle_task_handle = tcb_t::create_task(
-            &idle_task, nullptr, IDLE_TASK_PRIORITY, "idle task", MIN_TASK_SIZE
-        );
         uint32_t return_code = SysTick_Config(MAIN_CLOCK_FREQ / 1000);
         if (return_code != 0) {
             // update errno
@@ -131,17 +141,17 @@ bool scheduler_t::scheduler_start() {
 }
 
 void scheduler_t::process_starvation_deadlines() noexcept {
-    node_t<tcb_t>* head = scheduler_t::starvation_tasks.get_next();
-    node_t<tcb_t>* node = head;
+    node_t<tcb_t>* head = &scheduler_t::starvation_tasks;
     uint64_t now = scheduler_t::get_current_tick();
     // iterate over starvation tasks to find the first element whose starvation deadline has elapsed
     // and insert that element plus all the rest right after it into the boosted tasks list
-    while (head != &scheduler_t::starvation_tasks) {
+    while (!scheduler_t::starvation_tasks.is_empty()) {
+        head = scheduler_t::starvation_tasks.get_next();
         if (head->get_owner()->starvation_deadline <= now) {
-            node = head;
-            scheduler_t::updated_boosted_list(node);
+            scheduler_t::updated_boosted_list(head);
+        } else {
+            break;
         }
-        head = head->get_next();
     }
 }
 
@@ -177,7 +187,7 @@ void scheduler_t::select_next_task() {
         // if highest priority task is of current priority then just schedule the next task in the same bucket
         if (next_task_to_run != nullptr && index == next_task_to_run->priority) {
             if (next_task_to_run->state_node.get_next()->get_owner() != next_task_to_run) {
-                next_task_to_run = next_task_to_run->state_node.get_owner();
+                next_task_to_run = next_task_to_run->state_node.get_next()->get_owner();
             }
         }
         // schedule the task of highest priority
@@ -213,24 +223,33 @@ void scheduler_t::_rtos_task_resume(tcb_t* task) {
     make_ready(task);
 }
 
+inline bool available_blocking_task(node_t<tcb_t>* blocking_tasks_head) {
+    return scheduler_t::get_current_tick() >= blocking_tasks_head->get_owner()->wake_up_tick;
+}
+
+inline bool available_mutex_task(tcb_t* running_task, node_t<tcb_t>* blocking_tasks_head) {
+    return (
+        running_task->active_mutex && (blocking_tasks_head->get_owner()->condition() || 
+        scheduler_t::get_current_tick() >= blocking_tasks_head->get_owner()->mutex_deadline)
+    );
+}
+
 void SysTick_Handler(void) {
     // wake up sleeping tasks waiting for a time based deadline that has elapsed
     node_t<tcb_t>* blocking_tasks_head = scheduler_t::blocking_tasks.get_next();
-    if (scheduler_t::get_current_tick() >= blocking_tasks_head->get_owner()->wake_up_tick) {
+    if (!scheduler_t::blocking_tasks.is_empty() && scheduler_t::get_current_tick() >= blocking_tasks_head->get_owner()->wake_up_tick) {
         while (!blocking_tasks_head->is_sentinel()) {
             if (
-                scheduler_t::get_current_tick() >= blocking_tasks_head->get_owner()->wake_up_tick ||
-                (scheduler_t::running_task->active_mutex &&
-                scheduler_t::get_current_tick() >= blocking_tasks_head->get_owner()->mutex_deadline) ||
-                (scheduler_t::running_task->active_mutex && blocking_tasks_head->get_owner()->condition())
+                available_blocking_task(blocking_tasks_head) ||
+                available_mutex_task(scheduler_t::running_task, blocking_tasks_head)
             ) {
                 scheduler_t::_rtos_task_resume(blocking_tasks_head->get_owner());
             }
-            blocking_tasks_head = scheduler_t::blocking_tasks.get_next();
+            blocking_tasks_head = blocking_tasks_head->get_next();
         }
     }
     // wake up sleeping tasks waiting for a boolean predicate that is now true
-    node_t<tcb_t>* blocking_condition_tasks_head = &scheduler_t::blocking_condition_tasks;
+    node_t<tcb_t>* blocking_condition_tasks_head = scheduler_t::blocking_condition_tasks.get_next();
     while (!blocking_condition_tasks_head->is_sentinel()) {
         if (blocking_condition_tasks_head->get_owner()->condition()) {
             scheduler_t::_rtos_task_resume(blocking_condition_tasks_head->get_owner());

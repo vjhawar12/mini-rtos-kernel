@@ -24,7 +24,8 @@ void idle_task(void* params);
 class scheduler_t {
 private:
     // ensuring only friend classes can inherit from scheduler_t
-    scheduler_t() = default;
+    scheduler_t() noexcept;
+    static scheduler_t instance;
 
 protected:
     // ready_tasks is a static array of lists where each index corresponds to a priority level

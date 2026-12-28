@@ -202,7 +202,7 @@ public:
         kernel_fault_t ret = starvation_node.link(target);
         kernel_check(ret);
     }
-    inline bool is_eligible_to_boost() {
+    inline bool is_starved() {
         return boostable && state == READY && scheduler_t::get_current_tick() - last_tick_scheduled >= starvation_period;
     }
     // last updated right when the pendSV handler schedules the task
