@@ -43,7 +43,11 @@ tcb_t* tcb_t::create_task(task_t _task, void* _params, uint8_t _priority, const 
     }
     tcb_t* new_task = arena_pool_t::allocate(_task, _params, _priority, _task_name, _size);
     if (new_task == nullptr || !new_task->stack.allocated_successfully()) {
-        trigger_kernel_fault(kernel_fault_t::TASK_ALLOCATION_FAILURE);
+        if (_priority == IDLE_TASK_PRIORITY) {
+            trigger_kernel_fault(kernel_fault_t::TASK_ALLOCATION_FAILURE);
+        } else {
+            return nullptr;
+        }
     }
     scheduler_t::make_ready(new_task);
     return new_task;
