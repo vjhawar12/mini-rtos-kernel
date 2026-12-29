@@ -43,8 +43,13 @@ protected:
     static node_t<tcb_t> starvation_tasks;
     template <timer_mode_t mode, uint32_t duration>
     static node_t<wall_timer_t<mode, duration>> wall_timers;
+    #if BOOSTING_ENABLED
     // doubly LL with sentinel nodes to track boostable tasks that are starved
     static node_t<tcb_t> boosted_tasks;
+    #endif
+    #if CRITICAL_TASKS_ENABLED
+    static node_t<tcb_t> critical_tasks;
+    #endif
     // running_task is a pointer to the currently running task
     // and next_task_to_run is a pointer to the next task that will be scheduled to run
     static tcb_t* running_task;
@@ -82,6 +87,9 @@ public:
     static uint64_t get_current_tick();
     static void rtos_task_yield();
     static const tcb_t* get_running_task();
+    #if BOOSTING_ENABLED
+    static uint8_t boosted_count;
+    #endif
 };
 
 #endif

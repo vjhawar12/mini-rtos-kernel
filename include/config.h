@@ -27,6 +27,18 @@
 #define BOOSTING_ENABLED 1
 #endif
 
+#ifndef MAX_BOOSTED_TASKS
+#define MAX_BOOSTED_TASKS 5
+#endif
+
+#ifndef CRITICAL_TASKS_ENABLED
+#define CRITICAL_TASKS_ENABLED 1
+#endif
+
+#ifndef MAX_CRITICAL_TASKS
+#define MAX_CRITICAL_TASKS 2
+#endif
+
 #ifndef MIN_STARVATION_PERIOD
 #define MIN_STARVATION_PERIOD 10
 #endif

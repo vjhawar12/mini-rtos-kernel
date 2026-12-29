@@ -135,9 +135,10 @@ private:
     tcb_t(task_t _task, void* _params, uint8_t _priority, const char* _task_name, uint32_t _size);
     // have the scheduler create the first dummy task to initialize the ready_tasks_start pointer
     // private create_task function that returns tcb_t* used internally
-    static tcb_t* create_task(task_t _task, void* _params, uint8_t _priority, const char* _task_name, uint32_t _size);
+    static tcb_t* create_task(task_t _task, void* _params, uint8_t _priority, const char* _task_name, uint32_t _size, bool critical);
     static int task_count;
     bool boostable = false;
+    bool is_critical = false;
     // intrusive pointer instance to track the state in a doubly linked list without using STL List
     node_t<tcb_t> state_node{};
     // intrusive pointer instance to track when task is waiting for an event
@@ -149,6 +150,8 @@ private:
     node_t<tcb_t>  starvation_node{};
     // intrusive pointer instance to track tasks that are in the boosted queue
     node_t<tcb_t> boosted_node{};
+    // intrusive pointer instance to track tasks in the critical task queue
+    node_t<tcb_t> critical_node{};
     #endif
 
 public:
@@ -229,6 +232,20 @@ public:
         return !boosted_node.is_detached();
     }
     #endif
+    #if CRITICAL_TASKS_ENABLED
+    inline void unlink_critical_node() noexcept {
+        kernel_fault_t ret = critical_node.unlink();
+        kernel_check(ret);
+    }
+    inline void link_critical_node_before(node_t<tcb_t>*target) noexcept {
+        kernel_fault_t ret = critical_node.link_before(target);
+        kernel_check(ret);
+    }
+    inline void link_critical_node_after(node_t<tcb_t>*target) noexcept {
+        kernel_fault_t ret = critical_node.link(target);
+        kernel_check(ret);
+    }
+    #endif
     // last updated right when the pendSV handler schedules the task
     uint32_t exec_ticks;
     uint32_t exec_time_last;
@@ -237,12 +254,14 @@ public:
     #if BOOSTING_ENABLED
     static task_handle_t* rtos_task_create(task_t _task, void* _params, uint8_t _priority, const char* _task_name, uint32_t _size, uint64_t starvation_period);
     #endif
+    #if CRITICAL_TASKS_ENABLED
+    static task_handle_t* rtos_task_create_critical(task_t _task, void* _params, uint8_t _priority, const char* _task_name,  uint32_t _size);
+    #endif
     friend class scheduler_t;
     friend class arena_pool_t;
     template <timer_mode_t mode, uint32_t deadline>
     friend class exec_timer_t;
     friend void ::PendSV_Handler(void);
 };
-
 
 #endif

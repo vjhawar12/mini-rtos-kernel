@@ -16,9 +16,17 @@ node_t<tcb_t> scheduler_t::blocking_condition_tasks = {};
 // default constructor invoked to create sentinel node
 node_t<tcb_t> scheduler_t::suspended_tasks = {};
 node_t<tcb_t> scheduler_t::starvation_tasks = {};
+#if BOOSTING_ENABLED
 // list of nodes for boosted tasks
 // default constructor invoked to create sentinel node
 node_t<tcb_t> scheduler_t::boosted_tasks = {};
+uint8_t scheduler_t::boosted_count = 0;
+#endif
+#if CRITICAL_TASKS_ENABLED
+// list of nodes for critical tasks
+// default constructor invoked to create sentinel node
+node_t<tcb_t> scheduler_t::critical_tasks = {};
+#endif
 template <timer_mode_t mode, uint32_t duration>
 node_t<wall_timer_t<mode, duration>> scheduler_t::wall_timers = {};
 tcb_t* scheduler_t::running_task = nullptr;
@@ -73,7 +81,8 @@ scheduler_t::scheduler_t() noexcept {
         nullptr, 
         IDLE_TASK_PRIORITY, 
         "idle task", 
-        MIN_TASK_SIZE
+        MIN_TASK_SIZE,
+        false
     );
     if (idle_task_handle == nullptr) {
         trigger_kernel_fault(kernel_fault_t::FAULT_UNKNOWN);
@@ -160,10 +169,11 @@ void scheduler_t::process_starvation_deadlines() noexcept {
     uint64_t now = scheduler_t::get_current_tick();
     // iterate over starvation tasks to find the first element whose starvation deadline has elapsed
     // and insert that element plus all the rest right after it into the boosted tasks list
-    while (!scheduler_t::starvation_tasks.is_empty()) {
+    while (!scheduler_t::starvation_tasks.is_empty() && scheduler_t::boosted_count < MAX_BOOSTED_TASKS) {
         head = scheduler_t::starvation_tasks.get_next();
         if (head->get_owner()->starvation_deadline <= now) {
             scheduler_t::update_boosted_list(head);
+            scheduler_t::boosted_count++;
         } else {
             break;
         }
@@ -178,6 +188,7 @@ scheduling priority order:
     3. tasks from high priority to low priority
     4. idle task if no tasks are ready
 
+critical tasks can only be pre-empted by higher-priority critical tasks
 boosted tasks get a fixed short timeslice and the kernel schedules them regularly
 idle task puts CPU in low power mode and runs until a non-idle task is ready
 other tasks get scheduled based on priority and run until they're interrupted/pre-empted
@@ -185,6 +196,20 @@ other tasks get scheduled based on priority and run until they're interrupted/pr
 
 void scheduler_t::select_next_task() {
     int index = find_highest_priority_ready_tasks();
+    // if a critical task is available then schedule it immediately
+    #if CRITICAL_TASKS_ENABLED
+    if (!scheduler_t::critical_tasks.is_empty()) {
+        if (scheduler_t::running_task->is_critical) {
+            node_t<tcb_t>* more_critical_task = scheduler_t::running_task->critical_node.get_prev();
+            if (!more_critical_task->is_sentinel()) {
+                next_task_to_run = more_critical_task->get_owner();
+            }
+        } else {
+            next_task_to_run = scheduler_t::critical_tasks.get_next()->get_owner();
+        }
+        exit_idle_task();
+    } else
+    #endif
     // check for any boosted tasks
     #if BOOSTING_ENABLED
     if (!boosted_tasks.is_empty()) {
@@ -221,7 +246,7 @@ uint64_t scheduler_t::get_current_tick() {
 }
 
 const tcb_t* scheduler_t::get_running_task() {
-return scheduler_t::running_task;
+    return scheduler_t::running_task;
 }
 
 void scheduler_t::rtos_task_yield() {
@@ -253,6 +278,9 @@ inline bool available_mutex_task(tcb_t* running_task, node_t<tcb_t>* blocking_ta
 void SysTick_Handler(void) {
     // increment the current tick
     scheduler_t::current_tick++;
+    if (scheduler_t::running_task == nullptr) {
+        return;
+    }
     // if a boosted task is currently running and its timeslice has expired then unschedule it
     #if BOOSTING_ENABLED
     if (
@@ -260,6 +288,7 @@ void SysTick_Handler(void) {
         scheduler_t::current_tick - scheduler_t::running_task->last_tick_scheduled >= BOOSTED_TIMESLICE
     ) {
         scheduler_t::running_task->unlink_boosted_node();
+        scheduler_t::boosted_count--;
     }
     #endif
     // wake up sleeping tasks waiting for a time based deadline that has elapsed

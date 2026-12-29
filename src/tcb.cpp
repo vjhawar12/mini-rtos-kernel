@@ -40,7 +40,7 @@ task{_task}, params{_params}, priority{_priority}, task_name{_task_name},
 stack{_size} {}
 
 // have the scheduler create the first dummy task to initialize the ready_tasks_start pointer
-tcb_t* tcb_t::create_task(task_t _task, void* _params, uint8_t _priority, const char* _task_name, uint32_t _size) {
+tcb_t* tcb_t::create_task(task_t _task, void* _params, uint8_t _priority, const char* _task_name, uint32_t _size, bool critical) {
     if (_task == nullptr || task_count >= MAX_TASKS || _priority > MAX_PRIORITY) {
         return nullptr;
     }
@@ -52,13 +52,14 @@ tcb_t* tcb_t::create_task(task_t _task, void* _params, uint8_t _priority, const 
             return nullptr;
         }
     }
+    new_task->is_critical = critical;
     return new_task;
 }
 
 task_handle_t* tcb_t::rtos_task_create(task_t _task, void* _params, uint8_t _priority, const char* _task_name,  uint32_t _size) {
     if (_priority == IDLE_TASK_PRIORITY) return nullptr;
     tcb_t* tcb = tcb_t::create_task(
-            _task, _params, _priority, _task_name, _size
+            _task, _params, _priority, _task_name, _size, false
         );
     if (tcb == nullptr) {
         return nullptr;
@@ -72,7 +73,7 @@ task_handle_t* tcb_t::rtos_task_create(task_t _task, void* _params, uint8_t _pri
 task_handle_t* tcb_t::rtos_task_create(task_t _task, void* _params, uint8_t _priority, const char* _task_name,  uint32_t _size, uint64_t starvation_period) {
     if (_priority == IDLE_TASK_PRIORITY) return nullptr;
     tcb_t* task = tcb_t::create_task(
-            _task, _params, _priority, _task_name, _size
+            _task, _params, _priority, _task_name, _size, false
             );
     if (task != nullptr) {
         if (starvation_period < MIN_STARVATION_PERIOD) {
@@ -86,6 +87,29 @@ task_handle_t* tcb_t::rtos_task_create(task_t _task, void* _params, uint8_t _pri
     }
     scheduler_t::make_ready(task);
     return reinterpret_cast<task_handle_t*>(task);
+}
+#endif
+
+#if CRITICAL_TASKS_ENABLED
+task_handle_t* tcb_t::rtos_task_create_critical(task_t _task, void* _params, uint8_t _priority, const char* _task_name,  uint32_t _size) {
+    if (_priority == IDLE_TASK_PRIORITY) return nullptr;
+    tcb_t* tcb = tcb_t::create_task(
+            _task, _params, _priority, _task_name, _size, true
+        );
+    if (tcb == nullptr) {
+        return nullptr;
+    }
+    node_t<tcb_t>* critical_tasks_head = scheduler_t::critical_tasks.get_next();
+    while (critical_tasks_head != &scheduler_t::critical_tasks) {
+        if (critical_tasks_head->get_owner()->priority <= tcb->priority) {
+            tcb->link_critical_node_before(critical_tasks_head);
+            break;
+        }
+        critical_tasks_head = critical_tasks_head->get_next();
+    }
+    scheduler_t::make_ready(tcb);
+    task_handle_t* handle =  reinterpret_cast<task_handle_t*>(tcb);
+    return handle;
 }
 #endif
 
