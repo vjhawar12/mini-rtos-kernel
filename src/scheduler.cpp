@@ -120,7 +120,9 @@ void scheduler_t::make_ready(tcb_t* task) noexcept {
         task->link_state_node_before(&(scheduler_t::ready_tasks[task->priority]));
         scheduler_t::ready_tasks_bitmap.set(task->priority);
         task->state = READY;
+        #if BOOSTING_ENABLED
         scheduler_t::compute_starvation_deadline(task);
+        #endif
     }
 }
 
@@ -297,15 +299,12 @@ extern "C" uint32_t* pendsv_switch_context(uint32_t* psp) {
     // recompute the starvation deadline before exiting out of the task 
     // if the task is ready, boostable, and is not being immediately re-scheduled 
     #if BOOSTING_ENABLED
-    if (scheduler_t::running_task != scheduler_t::next_task_to_run &&
+    if (
+        scheduler_t::running_task != scheduler_t::next_task_to_run &&
         scheduler_t::running_task->is_boostable() &&
-        scheduler_t::running_task->state == READY) {
-        // remove task from boosted task list and put it back into ready in dispatch logic not selection
-        scheduler_t::running_task->link_state_node_before(
-            &(
-            scheduler_t::ready_tasks[scheduler_t::running_task->priority]
-        ));
-        scheduler_t::ready_tasks_bitmap.set(scheduler_t::running_task->priority);
+        scheduler_t::running_task->state == READY &&
+        !scheduler_t::running_task->is_boosted()
+    ) {
         scheduler_t::compute_starvation_deadline(scheduler_t::running_task);
     }
     #endif
