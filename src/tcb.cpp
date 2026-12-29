@@ -57,6 +57,9 @@ task_handle_t* tcb_t::rtos_task_create(task_t _task, void* _params, uint8_t _pri
     tcb_t* tcb = tcb_t::create_task(
             _task, _params, _priority, _task_name, _size
         );
+    if (tcb == nullptr) {
+        return nullptr;
+    }
     scheduler_t::make_ready(tcb);
     task_handle_t* handle =  reinterpret_cast<task_handle_t*>(tcb);
     return handle;
@@ -74,6 +77,9 @@ task_handle_t* tcb_t::rtos_task_create(task_t _task, void* _params, uint8_t _pri
         }
         task->starvation_period = starvation_period;
         task->boostable = true;
+    }
+    if (task == nullptr) {
+        return nullptr;
     }
     scheduler_t::make_ready(task);
     return reinterpret_cast<task_handle_t*>(task);

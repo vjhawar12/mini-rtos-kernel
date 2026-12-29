@@ -246,13 +246,14 @@ void SysTick_Handler(void) {
     node_t<tcb_t>* blocking_tasks_head = scheduler_t::blocking_tasks.get_next();
     if (!scheduler_t::blocking_tasks.is_empty() && scheduler_t::get_current_tick() >= blocking_tasks_head->get_owner()->wake_up_tick) {
         while (!blocking_tasks_head->is_sentinel()) {
+            node_t<tcb_t>* next = blocking_tasks_head->get_next();
             if (
                 available_blocking_task(blocking_tasks_head) ||
                 available_mutex_task(scheduler_t::running_task, blocking_tasks_head)
             ) {
                 scheduler_t::_rtos_task_resume(blocking_tasks_head->get_owner());
             }
-            blocking_tasks_head = blocking_tasks_head->get_next();
+            blocking_tasks_head = next;
         }
     }
     // wake up sleeping tasks waiting for a boolean predicate that is now true
