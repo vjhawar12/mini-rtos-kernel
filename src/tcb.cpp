@@ -49,20 +49,20 @@ tcb_t* tcb_t::create_task(task_t _task, void* _params, uint8_t _priority, const 
             return nullptr;
         }
     }
-    scheduler_t::make_ready(new_task);
     return new_task;
 }
 
 task_handle_t* tcb_t::rtos_task_create(task_t _task, void* _params, uint8_t _priority, const char* _task_name,  uint32_t _size) {
     if (_priority == IDLE_TASK_PRIORITY) return nullptr;
-    return reinterpret_cast<task_handle_t*>(
-        tcb_t::create_task(
+    tcb_t* tcb = tcb_t::create_task(
             _task, _params, _priority, _task_name, _size
-        )
-    );
+        );
+    scheduler_t::make_ready(tcb);
+    task_handle_t* handle =  reinterpret_cast<task_handle_t*>(tcb);
+    return handle;
 }
 
-#ifdef BOOSTING_ENABLED
+#if BOOSTING_ENABLED
 task_handle_t* tcb_t::rtos_task_create(task_t _task, void* _params, uint8_t _priority, const char* _task_name,  uint32_t _size, uint64_t starvation_period) {
     if (_priority == IDLE_TASK_PRIORITY) return nullptr;
     tcb_t* task = tcb_t::create_task(
@@ -73,7 +73,9 @@ task_handle_t* tcb_t::rtos_task_create(task_t _task, void* _params, uint8_t _pri
             starvation_period = MIN_STARVATION_PERIOD;
         }
         task->starvation_period = starvation_period;
+        task->boostable = true;
     }
+    scheduler_t::make_ready(task);
     return reinterpret_cast<task_handle_t*>(task);
 }
 #endif

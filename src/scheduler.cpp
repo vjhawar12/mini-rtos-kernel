@@ -172,7 +172,7 @@ other tasks get scheduled based on priority and run until they're interrupted/pr
 void scheduler_t::select_next_task() {
     int index = find_highest_priority_ready_tasks();
     // check for any boosted tasks
-    #ifdef BOOSTING_ENABLED
+    #if BOOSTING_ENABLED
     if (!boosted_tasks.is_empty()) {
         node_t<tcb_t>* boosted_tasks_start = boosted_tasks.get_next();
         next_task_to_run = boosted_tasks_start->get_owner();
@@ -191,10 +191,11 @@ void scheduler_t::select_next_task() {
         // no boosted tasks; scheduled based on priority now
         // if highest priority task is of current priority then just schedule the next task in the same bucket
         if (next_task_to_run != nullptr && index == next_task_to_run->priority) {
-            next_task_to_run = next_task_to_run->state_node.get_next()->get_owner();
-            if (next_task_to_run->state_node.is_sentinel()) {
-                next_task_to_run = next_task_to_run->state_node.get_next()->get_owner();
+            node_t<tcb_t>* next_node = next_task_to_run->state_node.get_next();
+            if (next_node->is_sentinel()) {
+                next_node = ready_tasks[index].get_next();
             }
+            next_task_to_run = next_node->get_owner();
         }
         // schedule the task of highest priority
         else {
@@ -257,11 +258,13 @@ void SysTick_Handler(void) {
     // wake up sleeping tasks waiting for a boolean predicate that is now true
     node_t<tcb_t>* blocking_condition_tasks_head = scheduler_t::blocking_condition_tasks.get_next();
     while (!blocking_condition_tasks_head->is_sentinel()) {
+        node_t<tcb_t>* next = blocking_condition_tasks_head->get_next();
         if (blocking_condition_tasks_head->get_owner()->condition()) {
             scheduler_t::_rtos_task_resume(blocking_condition_tasks_head->get_owner());
         }
+        blocking_condition_tasks_head = next;
     }
-    #ifdef BOOSTING_ENABLED
+    #if BOOSTING_ENABLED
     // update boosted list
     scheduler_t::process_starvation_deadlines();
     #endif

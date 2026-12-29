@@ -24,7 +24,10 @@
 #endif
 
 #ifndef BOOSTING_ENABLED
-#define BOOSTING_ENABLED
+#define BOOSTING_ENABLED 1
+#endif
+
+#ifndef MIN_STARVATION_PERIOD
 #define MIN_STARVATION_PERIOD 10
 #endif
 
