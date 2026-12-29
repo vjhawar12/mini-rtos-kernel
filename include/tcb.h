@@ -209,7 +209,7 @@ public:
     // public function exposed to user to create new rtos tasks -- returns a safe task_handle_t*
     static task_handle_t* rtos_task_create(task_t _task, void* _params, uint8_t _priority, const char* _task_name, uint32_t _size); 
     #ifdef BOOSTING_ENABLED
-        static task_handle_t* rtos_task_create(task_t _task, void* _params, uint8_t _priority, const char* _task_name, uint32_t _size, uint64_t starvation_period);
+    static task_handle_t* rtos_task_create(task_t _task, void* _params, uint8_t _priority, const char* _task_name, uint32_t _size, uint64_t starvation_period);
     #endif
     friend class scheduler_t;
     friend class arena_pool_t;

@@ -35,10 +35,9 @@ extern "C" void SysTick_Handler();
 extern "C" void PendSV_Handler();
 extern "C" uint32_t SysTick_Config(uint32_t ticks);
 
-template<uint8_t max>
-int get_highest_set_bit(const std::bitset<max + 1>& bitset) {
-    for (int i = max; i >= 0; i--) {
-        if (bitset.test(i)) {
+int scheduler_t::find_highest_priority_ready_tasks() {
+    for (int i = MAX_PRIORITY; i >= 0; i--) {
+        if (scheduler_t::ready_tasks_bitmap.test(i) && !scheduler_t::ready_tasks[i].is_empty()) {
             return i;
         }
     }
@@ -87,7 +86,7 @@ void scheduler_t::updated_boosted_list(node_t<tcb_t>* head) noexcept {
     // each boosted task would have a fixed timeslice and after execution would be immediately removed from the boosted list
     head->get_owner()->unlink_starvation_node();
     head->get_owner()->unlink_state_node();
-    head->get_owner()->link_state_node_after(scheduler_t::boosted_tasks.get_next());
+    head->get_owner()->link_state_node_before(&scheduler_t::boosted_tasks);
     uint8_t priority = head->get_owner()->priority;
     if (scheduler_t::ready_tasks[priority].is_empty()) {
         scheduler_t::ready_tasks_bitmap.reset(priority);
@@ -171,6 +170,7 @@ other tasks get scheduled based on priority and run until they're interrupted/pr
 */
 
 void scheduler_t::select_next_task() {
+    int index = find_highest_priority_ready_tasks();
     // check for any boosted tasks
     #ifdef BOOSTING_ENABLED
     if (!boosted_tasks.is_empty()) {
@@ -186,13 +186,13 @@ void scheduler_t::select_next_task() {
     else 
     #endif
     // check for any regular tasks
-    if (ready_tasks_bitmap.any()) {
+    if (index > IDLE_TASK_PRIORITY) {
         exit_idle_task();
         // no boosted tasks; scheduled based on priority now
-        int index = get_highest_set_bit<MAX_PRIORITY>(ready_tasks_bitmap);
         // if highest priority task is of current priority then just schedule the next task in the same bucket
         if (next_task_to_run != nullptr && index == next_task_to_run->priority) {
-            if (next_task_to_run->state_node.get_next()->get_owner() != next_task_to_run) {
+            next_task_to_run = next_task_to_run->state_node.get_next()->get_owner();
+            if (next_task_to_run->state_node.is_sentinel()) {
                 next_task_to_run = next_task_to_run->state_node.get_next()->get_owner();
             }
         }

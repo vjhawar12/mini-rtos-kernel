@@ -71,6 +71,7 @@ protected:
     friend class sempahore_base_t;
     friend void SysTick_Handler();
     friend void PendSV_Handler();
+    static int find_highest_priority_ready_tasks();
     friend uint32_t* pendsv_switch_context(uint32_t*);
     friend void idle_task(void*);
 
