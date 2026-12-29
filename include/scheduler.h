@@ -57,7 +57,7 @@ protected:
     static void select_next_task();
     static void _rtos_task_resume(tcb_t*);
     static void make_ready(tcb_t* task) noexcept;
-    static void register_starvation_deadline(tcb_t* task) noexcept;
+    static void compute_starvation_deadline(tcb_t* task) noexcept;
     static void process_starvation_deadlines() noexcept;
     static void updated_boosted_list(node_t<tcb_t>* head) noexcept;
     // tcb_t can see the private members of scheduler_t so it can access the ready_tasks array and bitmap

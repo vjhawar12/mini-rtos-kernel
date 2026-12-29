@@ -203,6 +203,9 @@ public:
     inline bool is_starved() {
         return boostable && state == READY && scheduler_t::get_current_tick() - last_tick_scheduled >= starvation_period;
     }
+    inline bool is_boostable() {
+        return boostable; 
+    }
     // last updated right when the pendSV handler schedules the task
     uint32_t exec_ticks;
     uint32_t exec_time_last;

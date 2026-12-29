@@ -93,7 +93,7 @@ void scheduler_t::updated_boosted_list(node_t<tcb_t>* head) noexcept {
     }
 }
 
-void scheduler_t::register_starvation_deadline(tcb_t* task) noexcept {
+void scheduler_t::compute_starvation_deadline(tcb_t* task) noexcept {
     if (task->boostable) {
         task->starvation_deadline = scheduler_t::get_current_tick() + task->starvation_period;
         node_t<tcb_t>* head = scheduler_t::starvation_tasks.get_next();
@@ -113,7 +113,6 @@ void scheduler_t::make_ready(tcb_t* task) noexcept {
         task->link_state_node_before(&(scheduler_t::ready_tasks[task->priority]));
         scheduler_t::ready_tasks_bitmap.set(task->priority);
         task->state = READY;
-        scheduler_t::register_starvation_deadline(task);
     }
 }
 
@@ -176,6 +175,7 @@ void scheduler_t::select_next_task() {
     if (!boosted_tasks.is_empty()) {
         node_t<tcb_t>* boosted_tasks_start = boosted_tasks.get_next();
         next_task_to_run = boosted_tasks_start->get_owner();
+        next_task_to_run->unlink_starvation_node();
         exit_idle_task();
         // remove task from boosted task list and put it back into ready
         tcb_t* task = boosted_tasks_start->get_owner();
@@ -190,7 +190,7 @@ void scheduler_t::select_next_task() {
         exit_idle_task();
         // no boosted tasks; scheduled based on priority now
         // if highest priority task is of current priority then just schedule the next task in the same bucket
-        if (next_task_to_run != nullptr && index == next_task_to_run->priority) {
+        if (next_task_to_run != nullptr && index == next_task_to_run->priority && next_task_to_run->state == READY) {
             node_t<tcb_t>* next_node = next_task_to_run->state_node.get_next();
             if (next_node->is_sentinel()) {
                 next_node = ready_tasks[index].get_next();
@@ -201,6 +201,7 @@ void scheduler_t::select_next_task() {
         else {
             next_task_to_run = ready_tasks[index].get_next()->get_owner();
         }
+        next_task_to_run->unlink_starvation_node();
     } else {
         next_task_to_run = idle_task_handle;
         enter_idle_task();
@@ -283,6 +284,13 @@ extern "C" uint32_t* pendsv_switch_context(uint32_t* psp) {
     uint32_t now = get_exec_timer_ticks();
     // accumulating cycles consumed since the task was last scheduled
     scheduler_t::running_task->exec_ticks = now - scheduler_t::running_task->exec_time_last; 
+    // recompute the starvation deadline before exiting out of the task
+    #if BOOSTING_ENABLED
+    if (scheduler_t::running_task->is_boostable()) {
+        scheduler_t::running_task->unlink_starvation_node();
+        scheduler_t::compute_starvation_deadline(scheduler_t::running_task);
+    }
+    #endif
     scheduler_t::running_task = scheduler_t::next_task_to_run;
     // snapshot the DWT free running timer right when the task gets scheduled
     now = get_exec_timer_ticks();
