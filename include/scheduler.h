@@ -43,8 +43,7 @@ protected:
     static node_t<tcb_t> starvation_tasks;
     template <timer_mode_t mode, uint32_t duration>
     static node_t<wall_timer_t<mode, duration>> wall_timers;
-    // a boosted task is a task that's been starved for too long and needs to run so it gets priority over even the highest priority tasks
-    // but only for a short fixed timeslice so the high priority tasks don't get skipped for too long
+    // doubly LL with sentinel nodes to track boostable tasks that are starved
     static node_t<tcb_t> boosted_tasks;
     // running_task is a pointer to the currently running task
     // and next_task_to_run is a pointer to the next task that will be scheduled to run
@@ -58,6 +57,7 @@ protected:
     static void _rtos_task_resume(tcb_t*);
     static void make_ready(tcb_t* task) noexcept;
     static void compute_starvation_deadline(tcb_t* task) noexcept;
+    static void cancel_starvation_deadline(tcb_t* task) noexcept;
     static void process_starvation_deadlines() noexcept;
     static void updated_boosted_list(node_t<tcb_t>* head) noexcept;
     // tcb_t can see the private members of scheduler_t so it can access the ready_tasks array and bitmap

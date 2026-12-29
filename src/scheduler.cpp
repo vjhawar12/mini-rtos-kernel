@@ -94,7 +94,7 @@ void scheduler_t::updated_boosted_list(node_t<tcb_t>* head) noexcept {
 }
 
 void scheduler_t::compute_starvation_deadline(tcb_t* task) noexcept {
-    if (task->boostable) {
+    if (task->is_boostable()) {
         task->starvation_deadline = scheduler_t::get_current_tick() + task->starvation_period;
         node_t<tcb_t>* head = scheduler_t::starvation_tasks.get_next();
         while (
@@ -105,6 +105,12 @@ void scheduler_t::compute_starvation_deadline(tcb_t* task) noexcept {
         }
         kernel_fault_t ret = task->starvation_node.link_before(head);
         kernel_check(ret);   
+    }
+}
+
+void scheduler_t::cancel_starvation_deadline(tcb_t* task) noexcept {
+    if (task->is_boostable()) {
+        task->unlink_starvation_node();
     }
 }
 
@@ -130,6 +136,9 @@ bool scheduler_t::scheduler_start() {
             return false;
         }
         running_task = next_task_to_run;
+        #if BOOSTING_ENABLED
+        scheduler_t::cancel_starvation_deadline(running_task);
+        #endif
         // set PendSV interrupt priority to the lowest priority so it never preempts hardware interrupts
         set_pendsv_lowest_prio();
         // set the initial value of the process stack pointer to the idle task's SP
@@ -201,7 +210,6 @@ void scheduler_t::select_next_task() {
         else {
             next_task_to_run = ready_tasks[index].get_next()->get_owner();
         }
-        next_task_to_run->unlink_starvation_node();
     } else {
         next_task_to_run = idle_task_handle;
         enter_idle_task();
@@ -291,6 +299,12 @@ extern "C" uint32_t* pendsv_switch_context(uint32_t* psp) {
     }
     #endif
     scheduler_t::running_task = scheduler_t::next_task_to_run;
+    // cancel starvation deadline once the task begins running
+    #if BOOSTING_ENABLED
+    if (scheduler_t::running_task->is_boostable()) {
+        scheduler_t::cancel_starvation_deadline(scheduler_t::running_task);
+    }
+    #endif
     // snapshot the DWT free running timer right when the task gets scheduled
     now = get_exec_timer_ticks();
     scheduler_t::running_task->last_tick_scheduled = scheduler_t::get_current_tick();
