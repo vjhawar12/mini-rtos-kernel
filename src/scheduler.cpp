@@ -113,6 +113,7 @@ void scheduler_t::make_ready(tcb_t* task) noexcept {
         task->link_state_node_before(&(scheduler_t::ready_tasks[task->priority]));
         scheduler_t::ready_tasks_bitmap.set(task->priority);
         task->state = READY;
+        scheduler_t::compute_starvation_deadline(task);
     }
 }
 
@@ -175,7 +176,6 @@ void scheduler_t::select_next_task() {
     if (!boosted_tasks.is_empty()) {
         node_t<tcb_t>* boosted_tasks_start = boosted_tasks.get_next();
         next_task_to_run = boosted_tasks_start->get_owner();
-        next_task_to_run->unlink_starvation_node();
         exit_idle_task();
         // remove task from boosted task list and put it back into ready
         tcb_t* task = boosted_tasks_start->get_owner();
@@ -286,8 +286,7 @@ extern "C" uint32_t* pendsv_switch_context(uint32_t* psp) {
     scheduler_t::running_task->exec_ticks = now - scheduler_t::running_task->exec_time_last; 
     // recompute the starvation deadline before exiting out of the task
     #if BOOSTING_ENABLED
-    if (scheduler_t::running_task->is_boostable()) {
-        scheduler_t::running_task->unlink_starvation_node();
+    if (scheduler_t::running_task->is_boostable() && scheduler_t::running_task->state == READY) {
         scheduler_t::compute_starvation_deadline(scheduler_t::running_task);
     }
     #endif
