@@ -109,7 +109,7 @@ void scheduler_t::compute_starvation_deadline(tcb_t* task) noexcept {
 }
 
 void scheduler_t::cancel_starvation_deadline(tcb_t* task) noexcept {
-    if (task->is_boostable()) {
+    if (!task->starvation_node.is_detached()) {
         task->unlink_starvation_node();
     }
 }
@@ -186,11 +186,6 @@ void scheduler_t::select_next_task() {
         node_t<tcb_t>* boosted_tasks_start = boosted_tasks.get_next();
         next_task_to_run = boosted_tasks_start->get_owner();
         exit_idle_task();
-        // remove task from boosted task list and put it back into ready
-        tcb_t* task = boosted_tasks_start->get_owner();
-        task->unlink_state_node();
-        task->link_state_node_before(&(ready_tasks[task->priority]));
-        ready_tasks_bitmap.set(task->priority);
     } 
     else 
     #endif
@@ -253,7 +248,10 @@ inline bool available_mutex_task(tcb_t* running_task, node_t<tcb_t>* blocking_ta
 void SysTick_Handler(void) {
     // wake up sleeping tasks waiting for a time based deadline that has elapsed
     node_t<tcb_t>* blocking_tasks_head = scheduler_t::blocking_tasks.get_next();
-    if (!scheduler_t::blocking_tasks.is_empty() && scheduler_t::get_current_tick() >= blocking_tasks_head->get_owner()->wake_up_tick) {
+    if (
+        !scheduler_t::blocking_tasks.is_empty() && 
+        scheduler_t::get_current_tick() >= blocking_tasks_head->get_owner()->wake_up_tick
+    ) {
         while (!blocking_tasks_head->is_sentinel()) {
             node_t<tcb_t>* next = blocking_tasks_head->get_next();
             if (
@@ -285,6 +283,7 @@ void SysTick_Handler(void) {
 }
 
 // need C linkage to avoid C++ name mangling so we can branch to this function from PendSV_Handler easily
+// task dispatch function
 extern "C" uint32_t* pendsv_switch_context(uint32_t* psp) {
     // save the outgoing task's SP by setting current_task.stack.sp = psp
     scheduler_t::running_task->stack.set_sp(reinterpret_cast<uint8_t*>(psp));
@@ -292,9 +291,18 @@ extern "C" uint32_t* pendsv_switch_context(uint32_t* psp) {
     uint32_t now = get_exec_timer_ticks();
     // accumulating cycles consumed since the task was last scheduled
     scheduler_t::running_task->exec_ticks = now - scheduler_t::running_task->exec_time_last; 
-    // recompute the starvation deadline before exiting out of the task
+    // recompute the starvation deadline before exiting out of the task 
+    // if the task is ready, boostable, and is not being immediately re-scheduled 
     #if BOOSTING_ENABLED
-    if (scheduler_t::running_task->is_boostable() && scheduler_t::running_task->state == READY) {
+    if (scheduler_t::running_task != scheduler_t::next_task_to_run &&
+        scheduler_t::running_task->is_boostable() &&
+        scheduler_t::running_task->state == READY) {
+        // remove task from boosted task list and put it back into ready in dispatch logic not selection
+        scheduler_t::running_task->link_state_node_before(
+            &(
+            scheduler_t::ready_tasks[scheduler_t::running_task->priority]
+        ));
+        scheduler_t::ready_tasks_bitmap.set(scheduler_t::running_task->priority);
         scheduler_t::compute_starvation_deadline(scheduler_t::running_task);
     }
     #endif

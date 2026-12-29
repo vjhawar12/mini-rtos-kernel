@@ -143,7 +143,8 @@ private:
     // intrusive pointer instance to track when task is waiting for an event
     node_t<tcb_t> wait_node{};
     node_t<timer_base_t> exec_timers{};
-    // sorted list that tracks when each eligible task is eligible for boosting
+    // intrusive pointer instance to track when a boostable task has been starved
+    // only tasks that are ready (not running/blocking/suspended/boosted) can have a linked starvation node
     node_t<tcb_t>  starvation_node{};
 
 public:
