@@ -80,19 +80,17 @@ scheduler_t::scheduler_t() noexcept {
     }
 }
 
-void scheduler_t::updated_boosted_list(node_t<tcb_t>* head) noexcept {
+#if BOOSTING_ENABLED
+void scheduler_t::update_boosted_list(node_t<tcb_t>* head) noexcept {
     // walk through the list of starved tasks which contains just the tasks eligible for boosting
     // and add them to the boosted task list
     // each boosted task would have a fixed timeslice and after execution would be immediately removed from the boosted list
     head->get_owner()->unlink_starvation_node();
-    head->get_owner()->unlink_state_node();
-    head->get_owner()->link_state_node_before(&scheduler_t::boosted_tasks);
-    uint8_t priority = head->get_owner()->priority;
-    if (scheduler_t::ready_tasks[priority].is_empty()) {
-        scheduler_t::ready_tasks_bitmap.reset(priority);
-    }
+    head->get_owner()->link_boosted_node_before(&scheduler_t::boosted_tasks);
 }
+#endif
 
+#if BOOSTING_ENABLED
 void scheduler_t::compute_starvation_deadline(tcb_t* task) noexcept {
     if (task->is_boostable()) {
         task->starvation_deadline = scheduler_t::get_current_tick() + task->starvation_period;
@@ -107,12 +105,15 @@ void scheduler_t::compute_starvation_deadline(tcb_t* task) noexcept {
         kernel_check(ret);   
     }
 }
+#endif
 
+#if BOOSTING_ENABLED
 void scheduler_t::cancel_starvation_deadline(tcb_t* task) noexcept {
     if (!task->starvation_node.is_detached()) {
         task->unlink_starvation_node();
     }
 }
+#endif
 
 void scheduler_t::make_ready(tcb_t* task) noexcept {
     if (task->priority > IDLE_TASK_PRIORITY) {
@@ -151,6 +152,7 @@ bool scheduler_t::scheduler_start() {
     return false;
 }
 
+#if BOOSTING_ENABLED
 void scheduler_t::process_starvation_deadlines() noexcept {
     node_t<tcb_t>* head = &scheduler_t::starvation_tasks;
     uint64_t now = scheduler_t::get_current_tick();
@@ -159,12 +161,13 @@ void scheduler_t::process_starvation_deadlines() noexcept {
     while (!scheduler_t::starvation_tasks.is_empty()) {
         head = scheduler_t::starvation_tasks.get_next();
         if (head->get_owner()->starvation_deadline <= now) {
-            scheduler_t::updated_boosted_list(head);
+            scheduler_t::update_boosted_list(head);
         } else {
             break;
         }
     }
 }
+#endif
 
 /*
 scheduling priority order:

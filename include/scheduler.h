@@ -59,7 +59,7 @@ protected:
     static void compute_starvation_deadline(tcb_t* task) noexcept;
     static void cancel_starvation_deadline(tcb_t* task) noexcept;
     static void process_starvation_deadlines() noexcept;
-    static void updated_boosted_list(node_t<tcb_t>* head) noexcept;
+    static void update_boosted_list(node_t<tcb_t>* head) noexcept;
     // tcb_t can see the private members of scheduler_t so it can access the ready_tasks array and bitmap
     // but other classes shouldn't be able to see the private members of scheduler_t 
     friend class tcb_t;

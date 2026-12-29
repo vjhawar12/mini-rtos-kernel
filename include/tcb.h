@@ -143,9 +143,13 @@ private:
     // intrusive pointer instance to track when task is waiting for an event
     node_t<tcb_t> wait_node{};
     node_t<timer_base_t> exec_timers{};
+    #if BOOSTING_ENABLED
     // intrusive pointer instance to track when a boostable task has been starved
     // only tasks that are ready (not running/blocking/suspended/boosted) can have a linked starvation node
     node_t<tcb_t>  starvation_node{};
+    // intrusive pointer instance to track tasks that are in the boosted queue
+    node_t<tcb_t> boosted_node{};
+    #endif
 
 public:
     task_t task = nullptr;
@@ -189,6 +193,8 @@ public:
         kernel_fault_t ret = wait_node.link_before(target);
         kernel_check(ret);
     }
+
+    #if BOOSTING_ENABLED
     inline void unlink_starvation_node() noexcept {
         kernel_fault_t ret = starvation_node.unlink();
         kernel_check(ret);
@@ -201,9 +207,23 @@ public:
         kernel_fault_t ret = starvation_node.link(target);
         kernel_check(ret);
     }
+    inline void unlink_boosted_node() noexcept {
+        kernel_fault_t ret = boosted_node.unlink();
+        kernel_check(ret);
+    }
+    inline void link_boosted_node_before(node_t<tcb_t>*target) noexcept {
+        kernel_fault_t ret = boosted_node.link_before(target);
+        kernel_check(ret);
+    }
+    inline void link_boosted_node_after(node_t<tcb_t>*target) noexcept {
+        kernel_fault_t ret = boosted_node.link(target);
+        kernel_check(ret);
+    }
     inline bool is_starved() {
         return boostable && state == READY && scheduler_t::get_current_tick() - last_tick_scheduled >= starvation_period;
     }
+    #endif
+
     inline bool is_boostable() {
         return boostable; 
     }
