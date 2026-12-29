@@ -251,6 +251,20 @@ inline bool available_mutex_task(tcb_t* running_task, node_t<tcb_t>* blocking_ta
 }
 
 void SysTick_Handler(void) {
+    // if a boosted task is currently running and its timeslice has expired then unschedule it
+    #if BOOSTING_ENABLED
+    if (
+        scheduler_t::running_task->is_boosted() &&
+        scheduler_t::current_tick - scheduler_t::running_task->last_tick_scheduled > BOOSTED_TIMESLICE
+    ) {
+        scheduler_t::running_task->unlink_boosted_node();
+        scheduler_t::running_task->unlink_state_node();
+        scheduler_t::running_task->link_state_node_before(scheduler_t::ready_tasks);
+        if (scheduler_t::ready_tasks[scheduler_t::running_task->priority].is_empty()) {
+            scheduler_t::ready_tasks_bitmap.reset(scheduler_t::running_task->priority);
+        }
+    }
+    #endif
     // wake up sleeping tasks waiting for a time based deadline that has elapsed
     node_t<tcb_t>* blocking_tasks_head = scheduler_t::blocking_tasks.get_next();
     if (

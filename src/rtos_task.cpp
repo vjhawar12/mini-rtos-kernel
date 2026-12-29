@@ -6,7 +6,10 @@ void rtos_task_t::_block(node_t<tcb_t>* blocking_tasks_head, exec_state_t state)
     scheduler_t::running_task->state = state;
     scheduler_t::running_task->unlink_state_node();
     #if BOOSTING_ENABLED
-    scheduler_t::running_task->unlink_boosted_node();
+    if (scheduler_t::running_task->is_boosted()) {
+        scheduler_t::running_task->unlink_boosted_node();
+    }
+    scheduler_t::cancel_starvation_deadline(scheduler_t::running_task);
     #endif
     scheduler_t::running_task->link_state_node_before(blocking_tasks_head);
     if (scheduler_t::ready_tasks[scheduler_t::running_task->priority].is_empty()) {

@@ -31,4 +31,8 @@
 #define MIN_STARVATION_PERIOD 10
 #endif
 
+#ifndef BOOSTED_TIMESLICE
+#define BOOSTED_TIMESLICE 5
+#endif
+
 #endif
